@@ -186,7 +186,7 @@ const PD = (() => {
    Opslag en schermen
    ========================================================================= */
 const KEY = 'padelmix-v1';
-const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, draw: null });
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', draw: null });
 let S = fresh(), tab = 'spelers', busy = false, msg = '';
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), j); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -228,6 +228,7 @@ function viewSpelers() {
       : `<p class="muted">Nog geen spelers. Typ een naam en druk op Enter, of plak hieronder een hele lijst.</p>`}
   </div>
   <div class="grid noprint">
+    ${rankPicker()}
     <div class="card"><h3>Meerdere spelers tegelijk plakken</h3>
       <textarea id="paste" placeholder="Eén naam per lijn (of gescheiden door komma's)"></textarea>
       <div class="row" style="margin-top:8px"><button onclick="addPaste()">Lijst toevoegen</button></div>
@@ -321,6 +322,24 @@ function viewRondes() {
     ${r.rest.length ? `<div class="rest"><b>Rust:</b> ${r.rest.map(id => esc(pname(id))).join(', ')}</div>` : ''}</div>`).join('')}</div>`;
 }
 
+// Wie wint het tornooi? Elke regel: uitleg + sorteersleutels (kleiner = beter).
+const avg = s => s.played ? s.gf / s.played : 0;
+const sal = s => s.played ? (s.gf - s.ga) / s.played : 0;
+const RANKS = {
+  verlies: { label: 'Minst verloren matchen', text: 'Wie het minst matchen verliest. Bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match.', key: s => [s.lost, -avg(s)] },
+  winst: { label: 'Meest gewonnen matchen', text: 'Wie het meest matchen wint. Bij gelijk aantal: het beste saldo (games voor min tegen), dan de games voor.', key: s => [-s.won, -(s.gf - s.ga), -s.gf] },
+  games: { label: 'Meeste gewonnen games', text: 'Wie gemiddeld het meest games per match wint. Bij gelijk gemiddelde: het beste saldo per match.', key: s => [-avg(s), -sal(s)] },
+  saldo: { label: 'Beste gamesaldo', text: 'Wie gemiddeld per match het beste saldo heeft (games voor min tegen). Bij gelijk saldo: het meest gewonnen games per match.', key: s => [-sal(s), -avg(s)] },
+  pct: { label: 'Hoogste winstpercentage', text: 'Wie het grootste deel van zijn matchen wint. Bij gelijk percentage: het beste saldo per match.', key: s => [-(s.played ? s.won / s.played : 0), -sal(s)] },
+};
+const rankRule = () => RANKS[S.rank] || RANKS.verlies;
+const cmpKey = (a, b) => { for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-9) return a[i] - b[i]; return 0; };
+function rankPicker() {
+  return `<div class="card noprint"><h3>Wie wint het tornooi?</h3>
+    <select onchange="S.rank=this.value;save();render()" aria-label="Wie wint het tornooi?">${Object.entries(RANKS).map(([k, r]) => `<option value="${k}" ${rankRule() === r ? 'selected' : ''}>${r.label}</option>`).join('')}</select>
+    <p class="small muted" style="margin:8px 0 0">${rankRule().text}</p>
+    <p class="small muted" style="margin:6px 0 0">Games en saldo tellen als gemiddelde per match, zodat het ook eerlijk blijft als niet iedereen evenveel matchen speelt. Je kan dit op elk moment veranderen; de stand past zich aan.</p></div>`;
+}
 function standings() {
   const st = new Map(S.players.map(p => [p.id, { id: p.id, name: p.name, played: 0, won: 0, draw: 0, lost: 0, gf: 0, ga: 0 }]));
   (S.draw?.rounds || []).forEach(r => r.matches.forEach(m => {
@@ -331,15 +350,16 @@ function standings() {
       s.played++; s.gf += f; s.ga += a; if (!w) s.draw++; else if (w === k) s.won++; else s.lost++;
     }));
   }));
-  return [...st.values()].sort((a, b) => b.won - a.won || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.name.localeCompare(b.name, 'nl'));
+  const key = rankRule().key;
+  return [...st.values()].map(s => ({ ...s, key: key(s) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
 }
 function viewStand() {
   if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting.</p></div>`;
   const rows = standings(); let pos = 0;
-  const same = (a, b) => a && b && a.won === b.won && a.gf - a.ga === b.gf - b.ga && a.gf === b.gf;
-  return `<div class="card"><h2>Stand</h2><p class="small muted">Individueel klassement: eerst het aantal gewonnen matchen, dan het saldo (games voor min tegen), dan de games voor.</p>
-  <div style="overflow-x:auto"><table><tr><th class="num">#</th><th>Speler</th><th class="num">Gespeeld</th><th class="num">Gewonnen</th><th class="num">Gelijk</th><th class="num">Verloren</th><th class="num">Voor</th><th class="num">Tegen</th><th class="num">Saldo</th></tr>
-  ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; return `<tr><td class="num">${pos}</td><td>${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td></tr>`; }).join('')}
+  const same = (a, b) => a && b && (a.played > 0) === (b.played > 0) && !cmpKey(a.key, b.key);
+  return `<div class="card"><h2>Stand</h2><p class="small muted"><b>${rankRule().label}.</b> ${rankRule().text} <span class="noprint">Aanpassen kan op de pagina Spelers.</span></p>
+  <div style="overflow-x:auto"><table><tr><th class="num">#</th><th>Speler</th><th class="num">Gespeeld</th><th class="num">Gewonnen</th><th class="num">Gelijk</th><th class="num">Verloren</th><th class="num">Voor</th><th class="num">Tegen</th><th class="num">Saldo</th><th class="num">Gem. games</th></tr>
+  ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; return `<tr><td class="num">${pos}</td><td>${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td><td class="num">${s.played ? avg(s).toFixed(2).replace('.', ',') : '–'}</td></tr>`; }).join('')}
   </table></div><div class="row noprint" style="margin-top:10px"><button onclick="window.print()">🖨 Afdrukken</button></div></div>`;
 }
 
