@@ -36,4 +36,4 @@ Controleert 680 combinaties van spelers, velden en rondes, en dat 20 spelers op 
 
 ## Maker
 
-Gemaakt door [MKict](https://mkict.be).
+Gemaakt door [MKict](https://mkict.be). Het logo staat bovenaan (`mkict-logo-wit.png`) en onderaan elke pagina en op de afdrukken (`mkict-logo.png`).

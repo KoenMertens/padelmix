@@ -57,19 +57,23 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .rest{padding-top:8px;font-size:14px}
 .club-list{columns:3 200px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0}
 .club-list label{display:flex;break-inside:avoid;padding:2px 0;cursor:pointer}
-.credit{text-align:center;font-size:13px;color:var(--muted);padding:4px 16px 18px}
-.credit a{color:inherit}
+.maker-logo img{height:42px;width:auto;display:block}
+.credit{max-width:1200px;margin:0 auto;padding:4px 16px 18px;display:flex;justify-content:center;font-size:13px;color:var(--muted)}
+.credit a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.credit a:hover{color:var(--ink)}
+.credit img{height:30px;width:auto;display:block}
 @media print{
-  header nav,.noprint,.credit{display:none!important}
+  header nav,.noprint,.maker-logo{display:none!important}
+  header{background:none;color:#000;padding:0 0 6px} .credit img{height:24px}
   body{background:#fff} .card{break-inside:avoid;border-color:#999} .court input{border:1px solid #999}
   .grid{grid-template-columns:1fr 1fr}
 }
 </style>
 </head>
 <body>
-<header><h1>🎾 <span id="ttl"></span></h1><nav id="nav"></nav></header>
+<header><a class="maker-logo" href="https://mkict.be" target="_blank" rel="noopener" title="Gemaakt door MKict"><img src="mkict-logo-wit.png" alt="MKict" onerror="this.parentNode.remove()"></a><h1>🎾 <span id="ttl"></span></h1><nav id="nav"></nav></header>
 <main id="app"></main>
-<div class="credit">Padelmix · gemaakt door <a href="https://mkict.be" target="_blank" rel="noopener">MKict</a></div>
+<footer class="credit"><a href="https://mkict.be" target="_blank" rel="noopener"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><span>Padelmix · gemaakt door <b>MKict</b> · mkict.be</span></a></footer>
 <script>
 /* =========================================================================
    Logica van de loting (PD). Draait ook in Node voor de tests.
