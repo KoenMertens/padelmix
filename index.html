@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Padelmix – vriendschappelijk padeltornooi</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --muted:#677084; --line:#dde1e8;
+  --accent:#0b7a53; --accent-ink:#fff; --ok:#1a7f37; --warn:#b35900; --bad:#c62828;
+  --hi:#eaf7f1; --done:#f0f7f1;
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#12332a;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:18px;margin:0 12px 0 0;font-weight:650}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav button{background:transparent;color:#c5dcd3;border:0;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer}
+nav button.active{background:#24574a;color:#fff}
+nav button:hover{color:#fff}
+main{padding:16px;max-width:1200px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:17px}
+.card h3{margin:0 0 8px;font-size:15px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);padding:6px 12px;border-radius:7px;cursor:pointer}
+button:hover{border-color:#b8c0cc}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.danger{color:var(--bad)}
+button.sm{padding:2px 8px;font-size:13px}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+input[type=number]{width:70px}
+textarea{width:100%;min-height:110px}
+label{display:inline-flex;gap:6px;align-items:center}
+table{border-collapse:collapse;width:100%}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.notice{padding:10px 12px;border-radius:8px;background:#fff7e6;border:1px solid #f3d19e;margin-bottom:14px}
+.notice.ok{background:#eaf7ee;border-color:#b6e0c2}
+.notice.bad{background:#fdecec;border-color:#f0b4b4}
+.plist{columns:3 220px;padding:0;margin:0;list-style:none}
+.plist li{break-inside:avoid;display:flex;gap:6px;align-items:center;padding:2px 0}
+.plist input{flex:1;min-width:0;border-color:transparent;padding:3px 6px}
+.plist input:hover,.plist input:focus{border-color:var(--line)}
+.plist .nr{width:22px;text-align:right;color:var(--muted);font-size:13px}
+.court{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.court .cno{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;width:52px;flex:none}
+.court .teams{flex:1;min-width:0}
+.court .vs{color:var(--muted);font-size:12px}
+.court .w{font-weight:700}
+.court input{width:48px;text-align:center;padding:4px}
+.rest{padding-top:8px;font-size:14px}
+.club-list{columns:3 200px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0}
+.club-list label{display:flex;break-inside:avoid;padding:2px 0;cursor:pointer}
+.credit{text-align:center;font-size:13px;color:var(--muted);padding:4px 16px 18px}
+.credit a{color:inherit}
+@media print{
+  header nav,.noprint,.credit{display:none!important}
+  body{background:#fff} .card{break-inside:avoid;border-color:#999} .court input{border:1px solid #999}
+  .grid{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<header><h1>🎾 <span id="ttl"></span></h1><nav id="nav"></nav></header>
+<main id="app"></main>
+<div class="credit">Padelmix · gemaakt door <a href="https://mkict.be" target="_blank" rel="noopener">MKict</a></div>
+<script>
+/* =========================================================================
+   Logica van de loting (PD). Draait ook in Node voor de tests.
+   Regels: nooit twee keer dezelfde partner, nooit twee keer dezelfde tegenstander.
+   Waar dat niet kan (weinig spelers, veel rondes) worden de herhalingen zo klein
+   en zo eerlijk mogelijk gespreid. Methode: simulated annealing.
+   ========================================================================= */
+const PD = (() => {
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  const W_PARTNER = 2, W_OPP = 1;          // een herhaalde partner weegt zwaarder dan een herhaalde tegenstander
+
+  // Hoeveel matchen per ronde? Met "equal" wordt de laatste ronde ingekort zodat iedereen evenveel speelt.
+  function plan(n, courts, rounds, equal) {
+    const m = Math.max(0, Math.min(courts, Math.floor(n / 4)));
+    const per = Array(rounds).fill(m);
+    let total = m * rounds, trimmed = 0, canEqual = false;
+    if (m > 0 && rounds > 0) {
+      const step = n / gcd(n, 4);          // totaal aantal matchen moet een veelvoud van step zijn
+      const eq = Math.floor(total / step) * step;
+      trimmed = total - eq;
+      canEqual = eq > 0 && trimmed < m;
+      if (equal && canEqual && trimmed) { per[rounds - 1] = m - trimmed; total = eq; } else if (!(equal && canEqual)) trimmed = 0;
+    }
+    const slots = total * 4;
+    return { m, per, total, trimmed, canEqual, min: n ? Math.floor(slots / n) : 0, max: n ? Math.ceil(slots / n) : 0 };
+  }
+
+  // Wie rust in welke ronde: telkens wie al het meest speelde (bij gelijkstand: wie vorige ronde niet rustte, dan loten).
+  function restPlan(n, per, rnd) {
+    const played = Array(n).fill(0); let last = new Set();
+    return per.map(m => {
+      const key = Array.from({ length: n }, () => rnd());
+      const order = [...Array(n).keys()].sort((a, b) => played[b] - played[a] || last.has(a) - last.has(b) || key[a] - key[b]);
+      const rest = order.slice(0, n - 4 * m), set = new Set(rest);
+      const play = order.filter(p => !set.has(p));
+      play.forEach(p => played[p]++); last = set;
+      return { rest: rest.sort((a, b) => a - b), play };
+    });
+  }
+
+  // Eén poging: schuift spelers binnen een ronde tot er geen (of zo weinig mogelijk) herhalingen zijn.
+  function anneal(n, rp, rnd, iters) {
+    const R = rp.map(r => { const a = r.play.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; });
+    const act = R.map((r, i) => i).filter(i => R[i].length >= 4);
+    const P = new Int16Array(n * n), O = new Int16Array(n * n);
+    let cost = 0;
+    const bump = (M, w, x, y, s) => { const c = M[x * n + y]; cost += s > 0 ? w * c : -w * (c - 1); M[x * n + y] = M[y * n + x] = c + s; };
+    const add = (r, k, s) => {
+      const a = r[k], b = r[k + 1], c = r[k + 2], d = r[k + 3];
+      bump(P, W_PARTNER, a, b, s); bump(P, W_PARTNER, c, d, s);
+      bump(O, W_OPP, a, c, s); bump(O, W_OPP, a, d, s); bump(O, W_OPP, b, c, s); bump(O, W_OPP, b, d, s);
+    };
+    R.forEach(r => { for (let k = 0; k < r.length; k += 4) add(r, k, 1); });
+    let best = cost, bestR = R.map(r => r.slice());
+    if (!act.length) return { cost, R: bestR };
+    const T0 = 1.2, T1 = 0.12, alpha = Math.pow(T1 / T0, 1 / iters); let T = T0;
+    for (let it = 0; it < iters && best > 0; it++, T *= alpha) {
+      const r = R[act[Math.floor(rnd() * act.length)]], L = r.length;
+      const i = Math.floor(rnd() * L), j = Math.floor(rnd() * L);
+      if ((i >> 1) === (j >> 1)) continue;                 // zelfde koppel: wisselen verandert niets
+      const mi = i & ~3, mj = j & ~3, old = cost;
+      add(r, mi, -1); if (mj !== mi) add(r, mj, -1);
+      let t = r[i]; r[i] = r[j]; r[j] = t;
+      add(r, mi, 1); if (mj !== mi) add(r, mj, 1);
+      const d = cost - old;
+      if (d > 0 && rnd() >= Math.exp(-d / T)) {            // verslechtering niet aanvaard: terugdraaien
+        add(r, mi, -1); if (mj !== mi) add(r, mj, -1);
+        t = r[i]; r[i] = r[j]; r[j] = t;
+        add(r, mi, 1); if (mj !== mi) add(r, mj, 1);
+      } else if (cost < best) { best = cost; bestR = R.map(x => x.slice()); }
+    }
+    return { cost: best, R: bestR };
+  }
+
+  // Telt de herhalingen in een schema (onafhankelijk van de zoeker, ook gebruikt door de tests).
+  function check(n, rounds) {
+    const P = {}, O = {}, played = Array(n).fill(0), rests = Array(n).fill(0); let ok = true;
+    const inc = (M, x, y) => { const k = x < y ? x + '-' + y : y + '-' + x; M[k] = (M[k] || 0) + 1; };
+    rounds.forEach(r => {
+      const seen = new Set();
+      r.matches.forEach(([a, b, c, d]) => {
+        [a, b, c, d].forEach(p => { if (seen.has(p)) ok = false; seen.add(p); played[p]++; });
+        inc(P, a, b); inc(P, c, d); inc(O, a, c); inc(O, a, d); inc(O, b, c); inc(O, b, d);
+      });
+      r.rest.forEach(p => { if (seen.has(p)) ok = false; seen.add(p); rests[p]++; });
+      if (seen.size !== n) ok = false;
+    });
+    const rep = M => Object.values(M).reduce((s, c) => s + Math.max(0, c - 1), 0);
+    return { ok, partnerRep: rep(P), oppRep: rep(O), maxPartner: Math.max(0, ...Object.values(P)), maxOpp: Math.max(0, ...Object.values(O)), played, rests };
+  }
+
+  // Maakt de loting: meerdere pogingen binnen het tijdsbudget, de beste wint.
+  function solve(n, courts, rounds, equal, opt = {}) {
+    const rnd = opt.rnd || Math.random, budget = opt.budgetMs ?? 4000, iters = opt.iters || 2000000, tries = opt.tries || 50;
+    const pl = plan(n, courts, rounds, equal), t0 = Date.now();
+    let best = null;
+    for (let k = 0; k < tries; k++) {
+      const rp = restPlan(n, pl.per, rnd), res = anneal(n, rp, rnd, iters);
+      if (!best || res.cost < best.cost) best = { cost: res.cost, rp, R: res.R };
+      if (best.cost === 0 || Date.now() - t0 > budget) break;
+    }
+    const out = best.R.map((r, i) => {
+      const matches = []; for (let k = 0; k < r.length; k += 4) matches.push(r.slice(k, k + 4));
+      return { matches, rest: best.rp[i].rest };
+    });
+    return { rounds: out, plan: pl, ...check(n, out) };
+  }
+  return { plan, restPlan, anneal, check, solve };
+})();
+
+/* =========================================================================
+   Opslag en schermen
+   ========================================================================= */
+const KEY = 'padelmix-v1';
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, draw: null });
+let S = fresh(), tab = 'spelers', busy = false, msg = '';
+try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), j); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+const cleanName = t => String(t || '').replace(/\s+/g, ' ').trim();
+const nameKey = t => cleanName(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const pname = id => S.players.find(p => p.id === id)?.name || '(verwijderd)';
+const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => m.s1 != null || m.s2 != null));
+const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
+
+const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['instel', 'Instellingen & back-up']];
+function go(t) { tab = t; msg = ''; render(); }
+
+function addNames(list) {
+  let added = 0, dup = 0;
+  list.map(cleanName).filter(Boolean).forEach(nm => {
+    if (S.players.some(p => nameKey(p.name) === nameKey(nm))) { dup++; return; }
+    S.players.push({ id: S.nextId++, name: nm }); added++;
+  });
+  save(); return { added, dup };
+}
+function addOne() { const el = $('newName'); const r = addNames([el.value]); msg = r.dup ? 'Die naam staat al in de lijst.' : ''; render(); $('newName')?.focus(); }
+function addPaste() { const r = addNames($('paste').value.split(/[\n;,\t]+/)); msg = `${r.added} speler(s) toegevoegd${r.dup ? `, ${r.dup} dubbel overgeslagen` : ''}.`; render(); }
+function rename(id, v) { const p = S.players.find(p => p.id === id); v = cleanName(v); if (p && v) { p.name = v; save(); } }
+function removePlayer(id) { S.players = S.players.filter(p => p.id !== id); save(); render(); }
+function clearPlayers() { if (confirm('Alle spelers en de loting wissen?')) { S.players = []; S.draw = null; save(); render(); } }
+
+function viewSpelers() {
+  return `${msg ? `<div class="notice ok">${esc(msg)}</div>` : ''}
+  <div class="card"><h2>Spelers (${S.players.length})</h2>
+    <div class="row noprint" style="margin-bottom:10px">
+      <input id="newName" placeholder="Naam" onkeydown="if(event.key==='Enter')addOne()" autofocus>
+      <button class="primary" onclick="addOne()">Toevoegen</button>
+      ${S.players.length ? `<button class="danger" onclick="clearPlayers()" style="margin-left:auto">Alles wissen</button>` : ''}
+    </div>
+    ${S.players.length ? `<ul class="plist">${S.players.map((p, i) => `<li><span class="nr">${i + 1}</span><input value="${esc(p.name)}" onchange="rename(${p.id},this.value)" aria-label="Naam speler ${i + 1}"><button class="sm danger noprint" title="Verwijderen" onclick="removePlayer(${p.id})">✕</button></li>`).join('')}</ul>
+      <p class="small muted">Een naam aanpassen (bv. een vervanger) kan altijd, ook na de loting. Een speler toevoegen of verwijderen vraagt een nieuwe loting.</p>`
+      : `<p class="muted">Nog geen spelers. Typ een naam en druk op Enter, of plak hieronder een hele lijst.</p>`}
+  </div>
+  <div class="grid noprint">
+    <div class="card"><h3>Meerdere spelers tegelijk plakken</h3>
+      <textarea id="paste" placeholder="Eén naam per lijn (of gescheiden door komma's)"></textarea>
+      <div class="row" style="margin-top:8px"><button onclick="addPaste()">Lijst toevoegen</button></div>
+    </div>
+    <div class="card"><h3>Leden van een tafeltennisclub (VTTL)</h3>${viewVttl()}</div>
+  </div>
+  ${S.players.length >= 4 ? `<div class="row noprint"><button class="primary" onclick="go('loting')">Verder naar de loting →</button></div>` : ''}`;
+}
+
+function setNum(k, v, lo, hi) { v = Math.round(+v); if (!(v >= lo)) v = lo; if (v > hi) v = hi; S[k] = v; save(); render(); }
+function infoPlan() {
+  const n = S.players.length, pl = PD.plan(n, S.courts, S.rounds, S.equal);
+  if (n < 4) return { pl, html: `<div class="notice">Je hebt minstens 4 spelers nodig (nu ${n}).</div>` };
+  const restN = n - 4 * pl.m, lines = [];
+  lines.push(`${n} spelers, ${pl.m} ${pl.m === 1 ? 'veld' : 'velden'} in gebruik${pl.m < S.courts ? ` (te weinig spelers voor ${S.courts})` : ''}, ${S.rounds} rondes: <b>${pl.total} matchen</b>.`);
+  lines.push(pl.min === pl.max ? `Iedereen speelt <b>${pl.min} matchen</b>.` : `Iedereen speelt <b>${pl.min} of ${pl.max} matchen</b>.`);
+  if (restN) lines.push(`Per ronde rusten ${restN} spelers${pl.trimmed ? `; in de laatste ronde worden maar ${pl.per[S.rounds - 1]} velden gebruikt zodat iedereen evenveel speelt` : ''}.`);
+  const need = 2 * pl.max;
+  if (need > n - 1) lines.push(`<span style="color:var(--warn)">Met ${pl.max} matchen heb je ${need} verschillende tegenstanders nodig en er zijn maar ${n - 1} anderen: herhalingen zijn dan niet te vermijden. Ze worden zo eerlijk mogelijk gespreid.</span>`);
+  return { pl, html: `<p>${lines.join('<br>')}</p>` };
+}
+function viewLoting() {
+  const n = S.players.length, info = infoPlan(), d = S.draw;
+  const pe = PD.plan(n, S.courts, S.rounds, true);
+  const eqHint = n >= 4 && pe.canEqual && pe.trimmed ? ` <span class="small muted">(laatste ronde dan ${pe.per[S.rounds - 1]} ${pe.per[S.rounds - 1] === 1 ? 'veld' : 'velden'}, elk ${pe.min} matchen)</span>` : n >= 4 && pe.canEqual ? ' <span class="small muted">(komt vanzelf uit)</span>' : '';
+  let res = '';
+  if (busy) res = `<div class="notice">Bezig met loten… dit duurt enkele seconden.</div>`;
+  else if (d) {
+    const perfect = !d.partnerRep && !d.oppRep;
+    res = `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}
+      <div class="notice ${perfect ? 'ok' : ''}">${perfect ? '✔ Perfecte loting: niemand speelt twee keer met dezelfde partner en niemand speelt twee keer tegen dezelfde tegenstander.'
+        : `Loting gemaakt met ${d.partnerRep} herhaalde partner(s) en ${d.oppRep} herhaalde tegenstander(s). ${d.partnerRep + d.oppRep <= 6 ? 'Probeer "Opnieuw loten" voor een nieuwe poging.' : ''}`}
+        <span class="noprint"> <button class="sm" onclick="go('rondes')">Bekijk de rondes →</button></span></div>
+      ${viewOverview()}`;
+  }
+  return `<div class="card noprint"><h2>Loting</h2>
+    <div class="row">
+      <label>Velden <input type="number" min="1" max="12" value="${S.courts}" onchange="setNum('courts',this.value,1,12)"></label>
+      <label>Rondes <input type="number" min="1" max="30" value="${S.rounds}" onchange="setNum('rounds',this.value,1,30)"></label>
+      <label title="${info.pl.canEqual ? '' : 'Lukt niet met dit aantal spelers, velden en rondes'}"><input type="checkbox" ${S.equal && info.pl.canEqual ? 'checked' : ''} ${info.pl.canEqual ? '' : 'disabled'} onchange="S.equal=this.checked;save();render()"> Iedereen evenveel matchen${eqHint}</label>
+    </div>
+    ${info.html}
+    <div class="row"><button class="primary" ${n < 4 || busy ? 'disabled' : ''} onclick="makeDraw()">${d ? 'Opnieuw loten' : 'Loting maken'}</button>
+    <span class="small muted">Regel: nooit twee keer dezelfde partner, nooit twee keer dezelfde tegenstander.</span></div>
+  </div>${res}`;
+}
+function makeDraw() {
+  if (busy) return;
+  if (hasScores() && !confirm('Er zijn al uitslagen ingegeven. Een nieuwe loting wist die. Doorgaan?')) return;
+  busy = true; render();
+  setTimeout(() => {
+    try {
+      const order = S.players.map(p => p.id);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      const r = PD.solve(order.length, S.courts, S.rounds, S.equal, { budgetMs: 5000 });
+      S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, at: Date.now(),
+        rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: x.matches.map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
+      save();
+    } finally { busy = false; render(); }
+  }, 40);
+}
+function viewOverview() {
+  const d = S.draw, rows = S.players.map(p => {
+    const rest = [], partners = []; let n = 0;
+    d.rounds.forEach((r, i) => { if (r.rest.includes(p.id)) rest.push(i + 1); r.matches.forEach(m => [m.t1, m.t2].forEach(t => { if (t.includes(p.id)) { n++; partners.push(pname(t.find(x => x !== p.id))); } })); });
+    return `<tr><td>${esc(p.name)}</td><td class="num">${n}</td><td>${rest.join(', ') || '–'}</td><td class="small muted" style="white-space:normal">${partners.map(esc).join(', ')}</td></tr>`;
+  });
+  return `<div class="card"><h3>Overzicht per speler</h3><div style="overflow-x:auto"><table><tr><th>Speler</th><th class="num">Matchen</th><th>Rust in ronde</th><th>Partners (in volgorde)</th></tr>${rows.join('')}</table></div></div>`;
+}
+
+function setScore(r, m, side, v) {
+  const x = S.draw.rounds[r].matches[m]; v = String(v).trim();
+  x[side] = v === '' || !(+v >= 0) ? null : Math.round(+v); save();
+  const el = $(`m-${r}-${m}`); if (el) el.outerHTML = courtHtml(r, m);
+}
+const winner = m => m.s1 == null || m.s2 == null || m.s1 === m.s2 ? 0 : m.s1 > m.s2 ? 1 : 2;
+function courtHtml(r, i) {
+  const m = S.draw.rounds[r].matches[i], w = winner(m), team = (t, k) => `<span class="${w === k ? 'w' : ''}">${esc(pname(t[0]))} + ${esc(pname(t[1]))}</span>`;
+  return `<div class="court" id="m-${r}-${i}"><span class="cno">Veld ${i + 1}</span>
+    <span class="teams">${team(m.t1, 1)}<br><span class="vs">tegen</span> ${team(m.t2, 2)}</span>
+    <input type="number" min="0" inputmode="numeric" value="${m.s1 ?? ''}" aria-label="Score team 1" onchange="setScore(${r},${i},'s1',this.value)">
+    <span class="muted">–</span>
+    <input type="number" min="0" inputmode="numeric" value="${m.s2 ?? ''}" aria-label="Score team 2" onchange="setScore(${r},${i},'s2',this.value)"></div>`;
+}
+function viewRondes() {
+  const d = S.draw;
+  if (!d) return `<div class="card"><p class="muted">Nog geen loting. Ga naar <a href="#" onclick="go('loting');return false">Loting</a>.</p></div>`;
+  return `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}
+  <div class="row noprint" style="margin-bottom:12px"><button onclick="window.print()">🖨 Afdrukken</button><span class="small muted">Vul per match de score in (bv. games 6 – 4). De stand wordt automatisch berekend.</span></div>
+  <div class="grid">${d.rounds.map((r, ri) => `<div class="card"><h2>Ronde ${ri + 1}</h2>
+    ${r.matches.map((m, i) => courtHtml(ri, i)).join('')}
+    ${r.rest.length ? `<div class="rest"><b>Rust:</b> ${r.rest.map(id => esc(pname(id))).join(', ')}</div>` : ''}</div>`).join('')}</div>`;
+}
+
+function standings() {
+  const st = new Map(S.players.map(p => [p.id, { id: p.id, name: p.name, played: 0, won: 0, draw: 0, lost: 0, gf: 0, ga: 0 }]));
+  (S.draw?.rounds || []).forEach(r => r.matches.forEach(m => {
+    if (m.s1 == null || m.s2 == null) return;
+    const w = winner(m);
+    [[m.t1, m.s1, m.s2, 1], [m.t2, m.s2, m.s1, 2]].forEach(([t, f, a, k]) => t.forEach(id => {
+      const s = st.get(id); if (!s) return;
+      s.played++; s.gf += f; s.ga += a; if (!w) s.draw++; else if (w === k) s.won++; else s.lost++;
+    }));
+  }));
+  return [...st.values()].sort((a, b) => b.won - a.won || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.name.localeCompare(b.name, 'nl'));
+}
+function viewStand() {
+  if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting.</p></div>`;
+  const rows = standings(); let pos = 0;
+  const same = (a, b) => a && b && a.won === b.won && a.gf - a.ga === b.gf - b.ga && a.gf === b.gf;
+  return `<div class="card"><h2>Stand</h2><p class="small muted">Individueel klassement: eerst het aantal gewonnen matchen, dan het saldo (games voor min tegen), dan de games voor.</p>
+  <div style="overflow-x:auto"><table><tr><th class="num">#</th><th>Speler</th><th class="num">Gespeeld</th><th class="num">Gewonnen</th><th class="num">Gelijk</th><th class="num">Verloren</th><th class="num">Voor</th><th class="num">Tegen</th><th class="num">Saldo</th></tr>
+  ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; return `<tr><td class="num">${pos}</td><td>${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td></tr>`; }).join('')}
+  </table></div><div class="row noprint" style="margin-top:10px"><button onclick="window.print()">🖨 Afdrukken</button></div></div>`;
+}
+
+function exportJson() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
+  a.download = `${(S.title || 'padeltornooi').replace(/[^\w-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function importJson(file) {
+  if (!file) return;
+  file.text().then(t => { const j = JSON.parse(t); if (!j || !Array.isArray(j.players)) throw 0; S = Object.assign(fresh(), j); save(); msg = 'Tornooi ingeladen.'; render(); })
+    .catch(() => { msg = 'Dit bestand is geen geldige back-up.'; render(); });
+}
+function newTournament(keep) {
+  if (!confirm(keep ? 'Nieuw tornooi starten met dezelfde spelers? De loting en uitslagen worden gewist.' : 'Alles wissen en een leeg tornooi starten?')) return;
+  const old = S; S = fresh(); if (keep) { S.players = old.players; S.nextId = old.nextId; S.courts = old.courts; S.rounds = old.rounds; S.equal = old.equal; }
+  save(); go('spelers');
+}
+function viewInstel() {
+  return `${msg ? `<div class="notice">${esc(msg)}</div>` : ''}
+  <div class="card"><h2>Tornooi</h2><label>Naam <input value="${esc(S.title)}" style="width:280px" onchange="S.title=cleanName(this.value)||'Padeltornooi';save();render()"></label></div>
+  <div class="card"><h2>Back-up</h2><p class="small muted">Alles wordt automatisch in deze browser bewaard. Download een back-up om het tornooi te bewaren of op een ander toestel verder te werken.</p>
+    <div class="row"><button onclick="exportJson()">Back-up downloaden</button><label>Back-up inladen <input type="file" accept=".json,application/json" onchange="importJson(this.files[0])"></label></div></div>
+  <div class="card"><h2>Nieuw tornooi</h2><div class="row"><button onclick="newTournament(true)">Nieuw tornooi, zelfde spelers</button><button class="danger" onclick="newTournament(false)">Alles wissen</button></div></div>`;
+}
+
+/* VTTL (TabT-API, zonder login): leden van een tafeltennisclub ophalen als spelers. Heeft internet nodig. */
+const VTTL_URL = 'https://api.vttl.be/', TABT_NS = 'http://api.frenoy.net/TabTAPI', VTTL_BASES = [VTTL_URL, VTTL_URL + '0.7/'], CKEY = 'padelmix-vttl-clubs';
+let vttlClubs = null, vttl = null, vttlBusy = '', vttlErr = '', clubFind = '';
+try { vttlClubs = JSON.parse(localStorage.getItem(CKEY)) || null; if (!Array.isArray(vttlClubs) || !vttlClubs.length) vttlClubs = null; } catch (e) { vttlClubs = null; }
+const xmlEsc = t => String(t).replace(/[<>&'"]/g, c => `&#${c.charCodeAt(0)};`);
+const xmlAll = (xml, n) => [...xml.getElementsByTagName('*')].filter(e => e.localName === n);
+const timed = (p, ms = 15000) => { const late = new Promise((_, no) => setTimeout(() => no(new Error('geen antwoord binnen 15 seconden')), ms)); late.catch(() => {}); return Promise.race([p, late]); };
+async function tabtWsdl(base) {
+  const r = await timed(fetch(base + '?wsdl'), 8000), xml = new DOMParser().parseFromString(await timed(r.text(), 8000), 'text/xml');
+  const def = xmlAll(xml, 'definitions')[0]; if (!def) return null;
+  const schema = xmlAll(xml, 'schema')[0], ops = {};
+  xmlAll(xml, 'portType').forEach(pt => [...pt.children].filter(o => o.localName === 'operation').forEach(o => {
+    const m = ([...o.children].find(c => c.localName === 'input')?.getAttribute('message') || '').split(':').pop();
+    const part = [...(xmlAll(xml, 'message').find(x => x.getAttribute('name') === m)?.children || [])].find(c => c.localName === 'part');
+    const el = (part?.getAttribute('element') || '').split(':').pop();
+    if (el) ops[o.getAttribute('name')] = el;
+  }));
+  if (!Object.keys(ops).length) return null;
+  const addr = xmlAll(xml, 'address').map(x => x.getAttribute('location') || '').find(l => l.startsWith(VTTL_URL));
+  return { url: addr || base, ns: schema?.getAttribute('targetNamespace') || def.getAttribute('targetNamespace') || TABT_NS, ops, q: schema?.getAttribute('elementFormDefault') !== 'unqualified' };
+}
+async function tabtCall(c, method, fields) {
+  const el = c.ops ? c.ops[method] || method + 'Request' : method + c.sfx, pre = c.q ? 'tab:' : '';
+  const body = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tab="${xmlEsc(c.ns)}"><soapenv:Body><tab:${el}>${Object.entries(fields).map(([k, v]) => `<${pre}${k}>${xmlEsc(v)}</${pre}${k}>`).join('')}</tab:${el}></soapenv:Body></soapenv:Envelope>`;
+  let last;
+  for (const ct of ['text/plain;charset=UTF-8', 'text/xml;charset=UTF-8']) {     // eerst zonder CORS-voorvraag
+    try {
+      const r = await timed(fetch(c.url, { method: 'POST', headers: { 'Content-Type': ct }, body }));
+      const xml = new DOMParser().parseFromString(await timed(r.text()), 'text/xml');
+      const fault = xmlAll(xml, 'faultstring')[0];
+      if (fault) throw Object.assign(new Error('VTTL meldt: ' + fault.textContent), { fault: true, unknown: /not present|not found|Procedure|Function/i.test(fault.textContent) });
+      if (!r.ok || xml.getElementsByTagName('parsererror').length) throw new Error(`onverwacht antwoord van VTTL (${r.status})`);
+      return xml;
+    } catch (e) { last = e; if (e.fault) break; }
+  }
+  throw last;
+}
+const tabtCfg = {};
+async function tabt(method, fields) {      // zoekt per verzoek welke schrijfwijze VTTL aanvaardt en onthoudt die
+  if (tabtCfg[method]) return tabtCall(tabtCfg[method], method, fields);
+  const cands = [];
+  for (const base of VTTL_BASES) { try { const c = await tabtWsdl(base); if (c) cands.push(c); } catch (e) {} }
+  for (const base of VTTL_BASES) for (const sfx of ['Request', '']) cands.push({ url: base, ns: TABT_NS, q: true, sfx });
+  let last;
+  for (const c of cands) {
+    try { const xml = await tabtCall(c, method, fields); tabtCfg[method] = c; return xml; }
+    catch (e) { if (!last || e.fault) last = e; if (e.fault && !e.unknown) throw e; }
+  }
+  throw last || new Error('geen verbinding');
+}
+const xmlRows = (xml, tag) => xmlAll(xml, tag).map(e => Object.fromEntries([...e.children].filter(c => !c.children.length).map(c => [c.localName, c.textContent.trim()])));
+const niceName = t => t && t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t;
+async function vttlRun(what, fn) {
+  vttlBusy = what; vttlErr = ''; render();
+  try { await fn(); } catch (e) { vttlErr = `${what} lukt niet (${e.message || 'geen verbinding'}). Namen typen of plakken blijft werken.`; }
+  vttlBusy = ''; render();
+}
+const vttlLoadClubs = () => vttlRun('Clubs ophalen bij VTTL', async () => {
+  const rows = xmlRows(await tabt('GetClubs', {}), 'ClubEntries').filter(c => c.UniqueIndex && c.Name);
+  if (!rows.length) throw new Error('geen clubs herkend in het antwoord');
+  vttlClubs = rows.map(c => ({ code: c.UniqueIndex, name: c.LongName || c.Name })).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
+  try { localStorage.setItem(CKEY, JSON.stringify(vttlClubs)); } catch (e) {}
+});
+const vttlLoadMembers = code => vttlRun('Leden ophalen bij VTTL', async () => {
+  if (!code) { vttl = null; return; }
+  const rows = xmlRows(await tabt('GetMembers', { Club: code }), 'MemberEntries').filter(m => m.LastName || m.FirstName);
+  if (!rows.length) throw new Error(`geen leden herkend voor club ${code}`);
+  const members = rows.map(m => cleanName(`${niceName(m.FirstName || '')} ${niceName(m.LastName || '')}`)).sort((a, b) => a.localeCompare(b, 'nl'));
+  vttl = { code, name: vttlClubs?.find(c => c.code === code)?.name || code, members };
+});
+function vttlAdd() {
+  const r = addNames([...document.querySelectorAll('.club-list input:checked')].map(i => i.value));
+  msg = `${r.added} speler(s) toegevoegd${r.dup ? `, ${r.dup} stonden er al` : ''}.`; render();
+}
+function viewVttl() {
+  if (vttlBusy) return `<p class="muted">${esc(vttlBusy)}…</p>`;
+  const err = vttlErr ? `<div class="notice bad small">${esc(vttlErr)}</div>` : '';
+  if (!vttlClubs) return `${err}<p class="small muted">Haal de ledenlijst van een club op en vink aan wie meespeelt. Heeft internet nodig.</p><button onclick="vttlLoadClubs()">Clublijst ophalen</button>`;
+  const q = nameKey(clubFind), hit = vttlClubs.filter(c => c.code === vttl?.code || !q || nameKey(c.name + ' ' + c.code).includes(q));
+  const have = new Set(S.players.map(p => nameKey(p.name)));
+  return `${err}<div class="row"><input placeholder="Zoek club…" value="${esc(clubFind)}" oninput="clubFind=this.value" onchange="render()" style="width:130px">
+    <select onchange="vttlLoadMembers(this.value)" style="max-width:230px"><option value="">Kies een club (${hit.length})</option>${hit.map(c => `<option value="${esc(c.code)}" ${c.code === vttl?.code ? 'selected' : ''}>${esc(c.name)} (${esc(c.code)})</option>`).join('')}</select></div>
+    ${vttl ? `<div class="club-list">${vttl.members.map(nm => `<label><input type="checkbox" value="${esc(nm)}" ${have.has(nameKey(nm)) ? 'disabled checked' : ''}> ${esc(nm)}</label>`).join('')}</div>
+      <button class="primary" onclick="vttlAdd()">Aangevinkte spelers toevoegen</button>` : ''}`;
+}
+
+function render() {
+  $('ttl').textContent = S.title || 'Padeltornooi'; document.title = (S.title || 'Padeltornooi') + ' – Padelmix';
+  $('nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${l}</button>`).join('');
+  $('app').innerHTML = ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, instel: viewInstel })[tab]();
+}
+if (typeof document !== 'undefined') render();
+</script>
+</body>
+</html>
