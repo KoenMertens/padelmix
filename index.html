@@ -55,8 +55,6 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .court .w{font-weight:700}
 .court input{width:48px;text-align:center;padding:4px}
 .rest{padding-top:8px;font-size:14px}
-.club-list{columns:3 200px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0}
-.club-list label{display:flex;break-inside:avoid;padding:2px 0;cursor:pointer}
 .maker-logo img{height:42px;width:auto;display:block}
 .credit{max-width:1200px;margin:0 auto;padding:4px 16px 18px;display:flex;justify-content:center;font-size:13px;color:var(--muted)}
 .credit a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
@@ -234,7 +232,6 @@ function viewSpelers() {
       <textarea id="paste" placeholder="Eén naam per lijn (of gescheiden door komma's)"></textarea>
       <div class="row" style="margin-top:8px"><button onclick="addPaste()">Lijst toevoegen</button></div>
     </div>
-    <div class="card"><h3>Leden van een tafeltennisclub (VTTL)</h3>${viewVttl()}</div>
   </div>
   ${S.players.length >= 4 ? `<div class="row noprint"><button class="primary" onclick="go('loting')">Verder naar de loting →</button></div>` : ''}`;
 }
@@ -368,92 +365,6 @@ function viewInstel() {
   <div class="card"><h2>Back-up</h2><p class="small muted">Alles wordt automatisch in deze browser bewaard. Download een back-up om het tornooi te bewaren of op een ander toestel verder te werken.</p>
     <div class="row"><button onclick="exportJson()">Back-up downloaden</button><label>Back-up inladen <input type="file" accept=".json,application/json" onchange="importJson(this.files[0])"></label></div></div>
   <div class="card"><h2>Nieuw tornooi</h2><div class="row"><button onclick="newTournament(true)">Nieuw tornooi, zelfde spelers</button><button class="danger" onclick="newTournament(false)">Alles wissen</button></div></div>`;
-}
-
-/* VTTL (TabT-API, zonder login): leden van een tafeltennisclub ophalen als spelers. Heeft internet nodig. */
-const VTTL_URL = 'https://api.vttl.be/', TABT_NS = 'http://api.frenoy.net/TabTAPI', VTTL_BASES = [VTTL_URL, VTTL_URL + '0.7/'], CKEY = 'padelmix-vttl-clubs';
-let vttlClubs = null, vttl = null, vttlBusy = '', vttlErr = '', clubFind = '';
-try { vttlClubs = JSON.parse(localStorage.getItem(CKEY)) || null; if (!Array.isArray(vttlClubs) || !vttlClubs.length) vttlClubs = null; } catch (e) { vttlClubs = null; }
-const xmlEsc = t => String(t).replace(/[<>&'"]/g, c => `&#${c.charCodeAt(0)};`);
-const xmlAll = (xml, n) => [...xml.getElementsByTagName('*')].filter(e => e.localName === n);
-const timed = (p, ms = 15000) => { const late = new Promise((_, no) => setTimeout(() => no(new Error('geen antwoord binnen 15 seconden')), ms)); late.catch(() => {}); return Promise.race([p, late]); };
-async function tabtWsdl(base) {
-  const r = await timed(fetch(base + '?wsdl'), 8000), xml = new DOMParser().parseFromString(await timed(r.text(), 8000), 'text/xml');
-  const def = xmlAll(xml, 'definitions')[0]; if (!def) return null;
-  const schema = xmlAll(xml, 'schema')[0], ops = {};
-  xmlAll(xml, 'portType').forEach(pt => [...pt.children].filter(o => o.localName === 'operation').forEach(o => {
-    const m = ([...o.children].find(c => c.localName === 'input')?.getAttribute('message') || '').split(':').pop();
-    const part = [...(xmlAll(xml, 'message').find(x => x.getAttribute('name') === m)?.children || [])].find(c => c.localName === 'part');
-    const el = (part?.getAttribute('element') || '').split(':').pop();
-    if (el) ops[o.getAttribute('name')] = el;
-  }));
-  if (!Object.keys(ops).length) return null;
-  const addr = xmlAll(xml, 'address').map(x => x.getAttribute('location') || '').find(l => l.startsWith(VTTL_URL));
-  return { url: addr || base, ns: schema?.getAttribute('targetNamespace') || def.getAttribute('targetNamespace') || TABT_NS, ops, q: schema?.getAttribute('elementFormDefault') !== 'unqualified' };
-}
-async function tabtCall(c, method, fields) {
-  const el = c.ops ? c.ops[method] || method + 'Request' : method + c.sfx, pre = c.q ? 'tab:' : '';
-  const body = `<?xml version="1.0" encoding="UTF-8"?><soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tab="${xmlEsc(c.ns)}"><soapenv:Body><tab:${el}>${Object.entries(fields).map(([k, v]) => `<${pre}${k}>${xmlEsc(v)}</${pre}${k}>`).join('')}</tab:${el}></soapenv:Body></soapenv:Envelope>`;
-  let last;
-  for (const ct of ['text/plain;charset=UTF-8', 'text/xml;charset=UTF-8']) {     // eerst zonder CORS-voorvraag
-    try {
-      const r = await timed(fetch(c.url, { method: 'POST', headers: { 'Content-Type': ct }, body }));
-      const xml = new DOMParser().parseFromString(await timed(r.text()), 'text/xml');
-      const fault = xmlAll(xml, 'faultstring')[0];
-      if (fault) throw Object.assign(new Error('VTTL meldt: ' + fault.textContent), { fault: true, unknown: /not present|not found|Procedure|Function/i.test(fault.textContent) });
-      if (!r.ok || xml.getElementsByTagName('parsererror').length) throw new Error(`onverwacht antwoord van VTTL (${r.status})`);
-      return xml;
-    } catch (e) { last = e; if (e.fault) break; }
-  }
-  throw last;
-}
-const tabtCfg = {};
-async function tabt(method, fields) {      // zoekt per verzoek welke schrijfwijze VTTL aanvaardt en onthoudt die
-  if (tabtCfg[method]) return tabtCall(tabtCfg[method], method, fields);
-  const cands = [];
-  for (const base of VTTL_BASES) { try { const c = await tabtWsdl(base); if (c) cands.push(c); } catch (e) {} }
-  for (const base of VTTL_BASES) for (const sfx of ['Request', '']) cands.push({ url: base, ns: TABT_NS, q: true, sfx });
-  let last;
-  for (const c of cands) {
-    try { const xml = await tabtCall(c, method, fields); tabtCfg[method] = c; return xml; }
-    catch (e) { if (!last || e.fault) last = e; if (e.fault && !e.unknown) throw e; }
-  }
-  throw last || new Error('geen verbinding');
-}
-const xmlRows = (xml, tag) => xmlAll(xml, tag).map(e => Object.fromEntries([...e.children].filter(c => !c.children.length).map(c => [c.localName, c.textContent.trim()])));
-const niceName = t => t && t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : t;
-async function vttlRun(what, fn) {
-  vttlBusy = what; vttlErr = ''; render();
-  try { await fn(); } catch (e) { vttlErr = `${what} lukt niet (${e.message || 'geen verbinding'}). Namen typen of plakken blijft werken.`; }
-  vttlBusy = ''; render();
-}
-const vttlLoadClubs = () => vttlRun('Clubs ophalen bij VTTL', async () => {
-  const rows = xmlRows(await tabt('GetClubs', {}), 'ClubEntries').filter(c => c.UniqueIndex && c.Name);
-  if (!rows.length) throw new Error('geen clubs herkend in het antwoord');
-  vttlClubs = rows.map(c => ({ code: c.UniqueIndex, name: c.LongName || c.Name })).sort((a, b) => a.name.localeCompare(b.name, 'nl'));
-  try { localStorage.setItem(CKEY, JSON.stringify(vttlClubs)); } catch (e) {}
-});
-const vttlLoadMembers = code => vttlRun('Leden ophalen bij VTTL', async () => {
-  if (!code) { vttl = null; return; }
-  const rows = xmlRows(await tabt('GetMembers', { Club: code }), 'MemberEntries').filter(m => m.LastName || m.FirstName);
-  if (!rows.length) throw new Error(`geen leden herkend voor club ${code}`);
-  const members = rows.map(m => cleanName(`${niceName(m.FirstName || '')} ${niceName(m.LastName || '')}`)).sort((a, b) => a.localeCompare(b, 'nl'));
-  vttl = { code, name: vttlClubs?.find(c => c.code === code)?.name || code, members };
-});
-function vttlAdd() {
-  const r = addNames([...document.querySelectorAll('.club-list input:checked')].map(i => i.value));
-  msg = `${r.added} speler(s) toegevoegd${r.dup ? `, ${r.dup} stonden er al` : ''}.`; render();
-}
-function viewVttl() {
-  if (vttlBusy) return `<p class="muted">${esc(vttlBusy)}…</p>`;
-  const err = vttlErr ? `<div class="notice bad small">${esc(vttlErr)}</div>` : '';
-  if (!vttlClubs) return `${err}<p class="small muted">Haal de ledenlijst van een club op en vink aan wie meespeelt. Heeft internet nodig.</p><button onclick="vttlLoadClubs()">Clublijst ophalen</button>`;
-  const q = nameKey(clubFind), hit = vttlClubs.filter(c => c.code === vttl?.code || !q || nameKey(c.name + ' ' + c.code).includes(q));
-  const have = new Set(S.players.map(p => nameKey(p.name)));
-  return `${err}<div class="row"><input placeholder="Zoek club…" value="${esc(clubFind)}" oninput="clubFind=this.value" onchange="render()" style="width:130px">
-    <select onchange="vttlLoadMembers(this.value)" style="max-width:230px"><option value="">Kies een club (${hit.length})</option>${hit.map(c => `<option value="${esc(c.code)}" ${c.code === vttl?.code ? 'selected' : ''}>${esc(c.name)} (${esc(c.code)})</option>`).join('')}</select></div>
-    ${vttl ? `<div class="club-list">${vttl.members.map(nm => `<label><input type="checkbox" value="${esc(nm)}" ${have.has(nameKey(nm)) ? 'disabled checked' : ''}> ${esc(nm)}</label>`).join('')}</div>
-      <button class="primary" onclick="vttlAdd()">Aangevinkte spelers toevoegen</button>` : ''}`;
 }
 
 function render() {

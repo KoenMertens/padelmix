@@ -5,7 +5,7 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 ## Gebruik
 
 1. Open `index.html` (dubbelklikken volstaat) of zet de repo op GitHub Pages.
-2. **Spelers**: typ namen, plak een hele lijst, of haal de leden van een tafeltennisclub op bij VTTL en vink aan wie meespeelt.
+2. **Spelers**: typ namen of plak een hele lijst.
 3. **Loting**: kies het aantal velden (standaard 4) en het aantal rondes, en klik op *Loting maken*.
 4. **Rondes**: per ronde zie je wie met wie op welk veld speelt en wie rust. Vul de scores in.
 5. **Stand**: individueel klassement (gewonnen matchen, dan saldo, dan games voor).
