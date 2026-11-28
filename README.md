@@ -8,7 +8,7 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 2. **Spelers**: typ namen of plak een hele lijst.
 3. **Loting**: kies het aantal velden (standaard 4) en het aantal rondes, en klik op *Loting maken*.
 4. **Rondes**: per ronde zie je wie met wie op welk veld speelt en wie rust. Vul de scores in.
-5. **Stand**: individueel klassement. Op de startpagina kies je wie het tornooi wint: standaard wie het minst matchen verliest (bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match). Andere keuzes: meest gewonnen matchen, meeste gewonnen games, beste gamesaldo of hoogste winstpercentage. Games en saldo tellen als gemiddelde per match.
+5. **Stand**: individueel klassement. Op de startpagina kies je wie het tornooi wint: standaard wie het minst matchen verliest (bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match). Andere keuzes: meest gewonnen matchen, meeste gewonnen games, beste gemiddelde gamesaldo of hoogste winstpercentage. Games en saldo tellen als gemiddelde per match.
 
 ## De loting
 

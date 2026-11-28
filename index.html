@@ -328,8 +328,8 @@ const sal = s => s.played ? (s.gf - s.ga) / s.played : 0;
 const RANKS = {
   verlies: { label: 'Minst verloren matchen', text: 'Wie het minst matchen verliest. Bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match.', key: s => [s.lost, -avg(s)] },
   winst: { label: 'Meest gewonnen matchen', text: 'Wie het meest matchen wint. Bij gelijk aantal: het beste saldo (games voor min tegen), dan de games voor.', key: s => [-s.won, -(s.gf - s.ga), -s.gf] },
-  games: { label: 'Meeste gewonnen games', text: 'Wie gemiddeld het meest games per match wint. Bij gelijk gemiddelde: het beste saldo per match.', key: s => [-avg(s), -sal(s)] },
-  saldo: { label: 'Beste gamesaldo', text: 'Wie gemiddeld per match het beste saldo heeft (games voor min tegen). Bij gelijk saldo: het meest gewonnen games per match.', key: s => [-sal(s), -avg(s)] },
+  games: { label: 'Meeste gewonnen games (gemiddeld)', text: 'Wie gemiddeld het meest games per match wint. Bij gelijk gemiddelde: het beste saldo per match.', key: s => [-avg(s), -sal(s)] },
+  saldo: { label: 'Beste gemiddelde gamesaldo', text: 'Wie gemiddeld per match het beste saldo heeft (games voor min tegen). Bij gelijk saldo: het meest gewonnen games per match.', key: s => [-sal(s), -avg(s)] },
   pct: { label: 'Hoogste winstpercentage', text: 'Wie het grootste deel van zijn matchen wint. Bij gelijk percentage: het beste saldo per match.', key: s => [-(s.played ? s.won / s.played : 0), -sal(s)] },
 };
 const rankRule = () => RANKS[S.rank] || RANKS.verlies;
