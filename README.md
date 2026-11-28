@@ -7,16 +7,31 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 1. Open `index.html` (dubbelklikken volstaat) of zet de repo op GitHub Pages.
 2. **Spelers**: typ namen of plak een hele lijst.
 3. **Loting**: kies het aantal velden (standaard 4) en het aantal rondes, en klik op *Loting maken*.
+   Met *Niet loten* volgen de nummers de spelerslijst in plaats van te loten.
 4. **Rondes**: per ronde zie je wie met wie op welk veld speelt en wie rust. Vul de scores in.
 5. **Stand**: individueel klassement. Op de startpagina kies je wie het tornooi wint: standaard wie het minst matchen verliest (bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match). Andere keuzes: meest gewonnen matchen, meeste gewonnen games of beste gemiddelde gamesaldo. Games en saldo tellen als gemiddelde per match.
 
+## Afdrukblad
+
+Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Wil je achteraf de uitslagen ingeven, zet dan de namen in de volgorde van het blad bij Spelers en vink bij Loting *Niet loten* aan.
+
 ## De loting
 
-Regel: nooit twee keer dezelfde partner en nooit twee keer dezelfde tegenstander. Een vroegere partner mag later wel tegenstander zijn.
+Regel: nooit twee keer dezelfde partner en nooit twee keer dezelfde tegenstander. Een vroegere partner mag later wel tegenstander zijn, maar de schema's zijn zo gezocht dat iedereen zoveel mogelijk verschillende mensen ontmoet.
 
 - Wie rust wordt eerlijk verdeeld; het aantal matchen per speler verschilt hoogstens 1. Met *Iedereen evenveel matchen* wordt de laatste ronde ingekort waar dat nodig is (bv. 20 spelers, 4 velden, 9 rondes: iedereen 7 matchen, laatste ronde 3 velden).
-- De loting wordt gezocht met simulated annealing: start willekeurig, wissel telkens twee spelers binnen een ronde, en aanvaard af en toe een verslechtering om niet vast te lopen. Voor 20 spelers op 4 velden duurt dat ongeveer een seconde.
 - Als herhalingen wiskundig niet te vermijden zijn (bv. 8 spelers en 7 rondes), worden ze zo eerlijk mogelijk gespreid en meldt de app hoeveel er zijn.
+
+### Vooraf berekende schema's
+
+De site rekent niets uit: voor 4 tot 20 spelers, 1 tot 5 velden en 1 tot 12 rondes staat het beste gevonden schema klaar als tekstbestand in `schemas/`. De site leest het bestand in en loot alleen nog welke speler welk nummer krijgt, zodat elke loting anders is.
+
+- Bestandsnaam: `spelers-velden-rondes.txt`, met `-gelijk` als de laatste ronde ingekort is zodat iedereen evenveel speelt. Voorbeeld: `20-4-9-gelijk.txt`.
+- Inhoud: bovenaan enkele `#`-lijnen met uitleg, daarna één lijn per ronde, bv. `Ronde 1: 17+11 v 7+14 | 15+19 v 3+1 | rust 6 12`. Je kan een bestand met de hand aanpassen; de site controleert het bij het inlezen.
+- Opnieuw rekenen: `node tools/genereer.js` maakt wat ontbreekt, `node tools/genereer.js --beter` probeert alles opnieuw en vervangt een schema alleen als het nieuwe beter is. De zoekmethode is simulated annealing.
+- Het volledige overzicht staat in [OVERZICHT.md](OVERZICHT.md): per instelling of het schema perfect is, bewezen onmogelijk, of het beste dat gevonden werd. Maak het opnieuw met `node tools/overzicht.js`.
+- Exacte solver: `python3 tools/exact.py <spelers> <velden> <rondes> [gelijk|x] [seconden]` (OR-Tools CP-SAT) vindt een perfect schema of bewijst dat er geen bestaat. De bewijzen staan in `tools/bewijzen.json`; `node tools/bewaar.js <json>` zet een gevonden schema in `schemas/`.
+- Buiten dat bereik (meer dan 20 spelers of meer dan 12 rondes), of als je `index.html` lokaal opent zonder webserver, rekent de site het schema nog zelf uit. Dat duurt enkele seconden.
 
 ## Gegevens
 
@@ -32,7 +47,7 @@ GitHub → Settings → Pages → *Deploy from a branch* → `main` / root.
 node tests/logic.test.js
 ```
 
-Controleert 680 combinaties van spelers, velden en rondes, en dat 20 spelers op 4 velden zonder enige herhaling lukt (7 en 8 matchen elk).
+Controleert de zoeker op 680 combinaties van spelers, velden en rondes, en controleert elk bestand in `schemas/`: geldig, passend bij zijn instelling en met een juiste kop.
 
 ## Maker
 

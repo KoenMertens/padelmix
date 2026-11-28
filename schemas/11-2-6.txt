@@ -1,0 +1,11 @@
+# Padelmix: 11 spelers, 2 velden, 6 rondes
+# matchen per speler: 4 of 5
+# herhaalde partners: 0 | herhaalde tegenstanders: 0
+# verschillende mensen ontmoet per speler: 8 tot 10 (van de 10)
+# gevonden met de exacte solver (tools/exact.py)
+Ronde 1: 1+2 v 3+4 | 5+6 v 7+8 | rust 9 10 11
+Ronde 2: 1+8 v 2+10 | 3+5 v 4+6 | rust 7 9 11
+Ronde 3: 1+11 v 5+8 | 2+4 v 9+10 | rust 3 6 7
+Ronde 4: 2+11 v 6+7 | 3+10 v 5+9 | rust 1 4 8
+Ronde 5: 2+9 v 5+11 | 3+7 v 8+10 | rust 1 4 6
+Ronde 6: 1+3 v 7+11 | 4+9 v 6+8 | rust 2 5 10

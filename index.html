@@ -56,6 +56,19 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .court input{width:48px;text-align:center;padding:4px}
 .rest{padding-top:8px;font-size:14px}
 .maker-logo img{height:42px;width:auto;display:block}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;max-width:1000px}
+.sheet-head{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.sheet-head img{height:56px;width:auto}
+.sheet-title{font-size:22px;font-weight:700}
+.sheet table{margin-bottom:14px}
+.sheet .names td{border-bottom:0;padding:3px 6px}
+.sheet .names .nr{width:34px;text-align:right;font-weight:700}
+.sheet .names .line{border-bottom:1px solid #777;width:45%}
+.sheet .sched th,.sheet .sched td{border:1px solid #999;padding:6px 8px;white-space:nowrap}
+.sheet .sched .rn{font-weight:700;text-align:center;width:50px}
+.sheet .sched .rst{white-space:normal}
+.sheet .box{display:inline-block;width:46px;height:20px;border:1px solid #777;border-radius:3px;margin-left:8px;vertical-align:middle}
+.sheet-foot{color:var(--muted);margin-top:4px}
 .credit{max-width:1200px;margin:0 auto;padding:4px 16px 18px;display:flex;justify-content:center;font-size:13px;color:var(--muted)}
 .credit a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 .credit a:hover{color:var(--ink)}
@@ -63,6 +76,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 @media print{
   header nav,.noprint,.maker-logo{display:none!important}
   header{background:none;color:#000;padding:0 0 6px} .credit img{height:24px}
+  body.blad header,body.blad .credit{display:none!important} body.blad main{padding:0;max-width:none} .sheet{border:0;padding:0;max-width:none}
+  .sheet .sched th,.sheet .sched td{padding:5px 6px;font-size:13px} .sheet .box{width:38px}
   body{background:#fff} .card{break-inside:avoid;border-color:#999} .court input{border:1px solid #999}
   .grid{grid-template-columns:1fr 1fr}
 }
@@ -112,27 +127,60 @@ const PD = (() => {
     });
   }
 
-  // Eén poging: schuift spelers binnen een ronde tot er geen (of zo weinig mogelijk) herhalingen zijn.
-  function anneal(n, rp, rnd, iters) {
-    const R = rp.map(r => { const a = r.play.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; });
+  // Eén poging: wisselt spelers binnen een ronde, en wisselt ook wie wanneer rust (telkens twee spelers die
+  // in twee rondes van plaats ruilen, zodat ieders aantal matchen gelijk blijft), tot er geen of zo weinig
+  // mogelijk herhalingen zijn. wMeet > 0 zoekt daarna ook naar zoveel mogelijk verschillende ontmoetingen.
+  const W_REST = 0.3;                      // twee rondes na elkaar rusten liever niet
+  function anneal(n, rp, rnd, iters, wMeet = 0) {
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const R = rp.map(r => shuffle(r.play.slice())), Q = rp.map(r => r.rest.slice()), NR = R.length;
     const act = R.map((r, i) => i).filter(i => R[i].length >= 4);
-    const P = new Int16Array(n * n), O = new Int16Array(n * n);
+    const canRest = Q.some(q => q.length) && act.length > 1;
+    const P = new Int16Array(n * n), O = new Int16Array(n * n), M = new Int16Array(n * n);   // M: elkaar ontmoet (partner of tegenstander)
+    const resting = Q.map(q => { const a = new Uint8Array(n); q.forEach(p => a[p] = 1); return a; });
     let cost = 0;
-    const bump = (M, w, x, y, s) => { const c = M[x * n + y]; cost += s > 0 ? w * c : -w * (c - 1); M[x * n + y] = M[y * n + x] = c + s; };
+    const bump = (X, w, x, y, s) => { const c = X[x * n + y]; cost += s > 0 ? w * c : -w * (c - 1); X[x * n + y] = X[y * n + x] = c + s; };
     const add = (r, k, s) => {
       const a = r[k], b = r[k + 1], c = r[k + 2], d = r[k + 3];
       bump(P, W_PARTNER, a, b, s); bump(P, W_PARTNER, c, d, s);
       bump(O, W_OPP, a, c, s); bump(O, W_OPP, a, d, s); bump(O, W_OPP, b, c, s); bump(O, W_OPP, b, d, s);
+      if (wMeet) { bump(M, wMeet, a, b, s); bump(M, wMeet, c, d, s); bump(M, wMeet, a, c, s); bump(M, wMeet, a, d, s); bump(M, wMeet, b, c, s); bump(M, wMeet, b, d, s); }
     };
+    const consec = p => { let c = 0; for (let r = 0; r + 1 < NR; r++) if (resting[r][p] && resting[r + 1][p]) c++; return c; };
     R.forEach(r => { for (let k = 0; k < r.length; k += 4) add(r, k, 1); });
-    let best = cost, bestR = R.map(r => r.slice());
-    if (!act.length) return { cost, R: bestR };
+    for (let p = 0; p < n; p++) cost += W_REST * consec(p);
+    const snap = () => ({ R: R.map(r => r.slice()), Q: Q.map(q => q.slice()) });
+    let best = cost, bestS = snap();
+    if (!act.length) return { cost, R: bestS.R, rest: bestS.Q };
+    // speler op plaats i van ronde ri ruilt met ruster j van die ronde
+    const swapRest = (ri, i, j) => {
+      const r = R[ri], q = Q[ri], k = i & ~3, x = r[i], y = q[j];
+      add(r, k, -1); r[i] = y; q[j] = x; add(r, k, 1);
+      resting[ri][x] = 1; resting[ri][y] = 0;
+    };
     const T0 = 1.2, T1 = 0.12, alpha = Math.pow(T1 / T0, 1 / iters); let T = T0;
-    for (let it = 0; it < iters && best > 0; it++, T *= alpha) {
+    for (let it = 0; it < iters && best > 1e-9; it++, T *= alpha) {
+      const old = cost;
+      if (canRest && rnd() < 0.25) {
+        const ra = act[Math.floor(rnd() * act.length)], qa = Q[ra]; if (!qa.length) continue;
+        const i = Math.floor(rnd() * R[ra].length), j = Math.floor(rnd() * qa.length), x = R[ra][i], y = qa[j];
+        // een andere ronde waar y speelt en x rust
+        let rb = -1; const off = Math.floor(rnd() * act.length);
+        for (let t = 0; t < act.length; t++) { const c = act[(off + t) % act.length]; if (c !== ra && resting[c][x] && !resting[c][y]) { rb = c; break; } }
+        if (rb < 0) continue;
+        const i2 = R[rb].indexOf(y), j2 = Q[rb].indexOf(x);
+        const c0 = consec(x) + consec(y);
+        swapRest(ra, i, j); swapRest(rb, i2, j2);
+        cost += W_REST * (consec(x) + consec(y) - c0);
+        const d = cost - old;
+        if (d > 0 && rnd() >= Math.exp(-d / T)) { swapRest(rb, i2, j2); swapRest(ra, i, j); cost = old; }
+        else if (cost < best - 1e-9) { best = cost; bestS = snap(); }
+        continue;
+      }
       const r = R[act[Math.floor(rnd() * act.length)]], L = r.length;
       const i = Math.floor(rnd() * L), j = Math.floor(rnd() * L);
       if ((i >> 1) === (j >> 1)) continue;                 // zelfde koppel: wisselen verandert niets
-      const mi = i & ~3, mj = j & ~3, old = cost;
+      const mi = i & ~3, mj = j & ~3;
       add(r, mi, -1); if (mj !== mi) add(r, mj, -1);
       let t = r[i]; r[i] = r[j]; r[j] = t;
       add(r, mi, 1); if (mj !== mi) add(r, mj, 1);
@@ -141,26 +189,29 @@ const PD = (() => {
         add(r, mi, -1); if (mj !== mi) add(r, mj, -1);
         t = r[i]; r[i] = r[j]; r[j] = t;
         add(r, mi, 1); if (mj !== mi) add(r, mj, 1);
-      } else if (cost < best) { best = cost; bestR = R.map(x => x.slice()); }
+        cost = old;
+      } else if (cost < best - 1e-9) { best = cost; bestS = snap(); }
     }
-    return { cost: best, R: bestR };
+    return { cost: best, R: bestS.R, rest: bestS.Q.map(q => q.sort((a, b) => a - b)) };
   }
 
   // Telt de herhalingen in een schema (onafhankelijk van de zoeker, ook gebruikt door de tests).
   function check(n, rounds) {
-    const P = {}, O = {}, played = Array(n).fill(0), rests = Array(n).fill(0); let ok = true;
+    const P = {}, O = {}, A = {}, played = Array(n).fill(0), rests = Array(n).fill(0), met = Array(n).fill(0); let ok = true;
     const inc = (M, x, y) => { const k = x < y ? x + '-' + y : y + '-' + x; M[k] = (M[k] || 0) + 1; };
     rounds.forEach(r => {
       const seen = new Set();
       r.matches.forEach(([a, b, c, d]) => {
         [a, b, c, d].forEach(p => { if (seen.has(p)) ok = false; seen.add(p); played[p]++; });
         inc(P, a, b); inc(P, c, d); inc(O, a, c); inc(O, a, d); inc(O, b, c); inc(O, b, d);
+        [[a, b], [c, d], [a, c], [a, d], [b, c], [b, d]].forEach(([x, y]) => inc(A, x, y));
       });
       r.rest.forEach(p => { if (seen.has(p)) ok = false; seen.add(p); rests[p]++; });
       if (seen.size !== n) ok = false;
     });
     const rep = M => Object.values(M).reduce((s, c) => s + Math.max(0, c - 1), 0);
-    return { ok, partnerRep: rep(P), oppRep: rep(O), maxPartner: Math.max(0, ...Object.values(P)), maxOpp: Math.max(0, ...Object.values(O)), played, rests };
+    Object.keys(A).forEach(k => k.split('-').forEach(p => met[+p]++));        // met[p] = aantal verschillende mensen waarmee of waartegen p speelt
+    return { ok, partnerRep: rep(P), oppRep: rep(O), maxPartner: Math.max(0, ...Object.values(P)), maxOpp: Math.max(0, ...Object.values(O)), played, rests, met, meetRep: rep(A) };
   }
 
   // Maakt de loting: meerdere pogingen binnen het tijdsbudget, de beste wint.
@@ -169,24 +220,53 @@ const PD = (() => {
     const pl = plan(n, courts, rounds, equal), t0 = Date.now();
     let best = null;
     for (let k = 0; k < tries; k++) {
-      const rp = restPlan(n, pl.per, rnd), res = anneal(n, rp, rnd, iters);
-      if (!best || res.cost < best.cost) best = { cost: res.cost, rp, R: res.R };
-      if (best.cost === 0 || Date.now() - t0 > budget) break;
+      const rp = restPlan(n, pl.per, rnd), res = anneal(n, rp, rnd, iters, opt.wMeet || 0);
+      if (!best || res.cost < best.cost) best = { cost: res.cost, R: res.R, rest: res.rest };
+      if (best.cost < 1e-9 || Date.now() - t0 > budget) break;
     }
     const out = best.R.map((r, i) => {
       const matches = []; for (let k = 0; k < r.length; k += 4) matches.push(r.slice(k, k + 4));
-      return { matches, rest: best.rp[i].rest };
+      return { matches, rest: best.rest[i] };
     });
     return { rounds: out, plan: pl, ...check(n, out) };
   }
-  return { plan, restPlan, anneal, check, solve };
+  // Tekstformaat van een vooraf berekend schema (map schemas/): één lijn per ronde,
+  //   "Ronde 1: 17+11 v 7+14 | 15+19 v 3+1 | rust 6 12"   (spelers genummerd vanaf 1)
+  function toText(rounds) {
+    return rounds.map((r, i) => `Ronde ${i + 1}: ` + r.matches.map(([a, b, c, d]) => `${a + 1}+${b + 1} v ${c + 1}+${d + 1}`).concat(r.rest.length ? ['rust ' + r.rest.map(p => p + 1).join(' ')] : []).join(' | ')).join('\n') + '\n';
+  }
+  function fromText(txt) {
+    return String(txt).split(/\r?\n/).filter(l => /^Ronde \d+:/.test(l)).map(l => {
+      const r = { matches: [], rest: [] };
+      l.replace(/^Ronde \d+:/, '').split('|').forEach(seg => {
+        const nums = (seg.match(/\d+/g) || []).map(x => x - 1);
+        if (/rust/.test(seg)) r.rest = nums; else if (nums.length === 4) r.matches.push(nums); else if (nums.length) r.bad = true;
+      });
+      return r;
+    });
+  }
+  // Naam van het bestand voor deze instelling, of '' als er geen vooraf berekend schema voor bestaat.
+  const MAXN = 20, MAXR = 12;
+  function fileName(n, courts, rounds, equal) {
+    const pl = plan(n, courts, rounds, equal);
+    if (n < 4 || n > MAXN || rounds < 1 || rounds > MAXR || pl.m < 1 || pl.m > 5) return '';
+    return `${n}-${pl.m}-${rounds}${pl.trimmed ? '-gelijk' : ''}.txt`;
+  }
+  // Leest een schemabestand en controleert het tegen de instelling; null als het niet klopt.
+  function load(txt, n, courts, rounds, equal) {
+    const rs = fromText(txt), pl = plan(n, courts, rounds, equal);
+    if (rs.length !== rounds || rs.some((r, i) => r.bad || r.matches.length !== pl.per[i] || [...r.matches.flat(), ...r.rest].some(p => !(p >= 0 && p < n)))) return null;
+    const c = check(n, rs); if (!c.ok) return null;
+    return { rounds: rs, plan: pl, ...c };
+  }
+  return { plan, restPlan, anneal, check, solve, toText, fromText, fileName, load, MAXN, MAXR };
 })();
 
 /* =========================================================================
    Opslag en schermen
    ========================================================================= */
 const KEY = 'padelmix-v1';
-const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', draw: null });
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: false, blad: null, draw: null });
 let S = fresh(), tab = 'spelers', busy = false, msg = '';
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), j); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -198,7 +278,7 @@ const pname = id => S.players.find(p => p.id === id)?.name || '(verwijderd)';
 const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => m.s1 != null || m.s2 != null));
 const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
 
-const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['instel', 'Instellingen & back-up']];
+const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['blad', 'Afdrukblad'], ['instel', 'Instellingen & back-up']];
 function go(t) { tab = t; msg = ''; render(); }
 
 function addNames(list) {
@@ -254,12 +334,12 @@ function viewLoting() {
   const pe = PD.plan(n, S.courts, S.rounds, true);
   const eqHint = n >= 4 && pe.canEqual && pe.trimmed ? ` <span class="small muted">(laatste ronde dan ${pe.per[S.rounds - 1]} ${pe.per[S.rounds - 1] === 1 ? 'veld' : 'velden'}, elk ${pe.min} matchen)</span>` : n >= 4 && pe.canEqual ? ' <span class="small muted">(komt vanzelf uit)</span>' : '';
   let res = '';
-  if (busy) res = `<div class="notice">Bezig met loten… dit duurt enkele seconden.</div>`;
+  if (busy) res = `<div class="notice">Bezig met loten…</div>`;
   else if (d) {
     const perfect = !d.partnerRep && !d.oppRep;
     res = `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}
       <div class="notice ${perfect ? 'ok' : ''}">${perfect ? '✔ Perfecte loting: niemand speelt twee keer met dezelfde partner en niemand speelt twee keer tegen dezelfde tegenstander.'
-        : `Loting gemaakt met ${d.partnerRep} herhaalde partner(s) en ${d.oppRep} herhaalde tegenstander(s). ${d.partnerRep + d.oppRep <= 6 ? 'Probeer "Opnieuw loten" voor een nieuwe poging.' : ''}`}
+        : `Loting gemaakt met ${d.partnerRep} herhaalde partner(s) en ${d.oppRep} herhaalde tegenstander(s). ${d.pre ? 'Dat is het beste schema dat vooraf berekend werd voor deze instelling.' : d.partnerRep + d.oppRep <= 6 ? 'Probeer "Opnieuw loten" voor een nieuwe poging.' : ''}`}
         <span class="noprint"> <button class="sm" onclick="go('rondes')">Bekijk de rondes →</button></span></div>
       ${viewOverview()}`;
   }
@@ -270,6 +350,8 @@ function viewLoting() {
       <label title="${info.pl.canEqual ? '' : 'Lukt niet met dit aantal spelers, velden en rondes'}"><input type="checkbox" ${S.equal && info.pl.canEqual ? 'checked' : ''} ${info.pl.canEqual ? '' : 'disabled'} onchange="S.equal=this.checked;save();render()"> Iedereen evenveel matchen${eqHint}</label>
     </div>
     ${info.html}
+    <p><label><input type="checkbox" ${S.fixed ? 'checked' : ''} onchange="S.fixed=this.checked;save();render()"> Niet loten: de nummers volgen de spelerslijst</label>
+      <span class="small muted">(speler 1 op de lijst is nummer 1 van het <a href="#" onclick="go('blad');return false">afdrukblad</a>; handig als de spelers hun naam al op papier bij een nummer schreven)</span></p>
     <div class="row"><button class="primary" ${n < 4 || busy ? 'disabled' : ''} onclick="makeDraw()">${d ? 'Opnieuw loten' : 'Loting maken'}</button>
     <span class="small muted">Regel: nooit twee keer dezelfde partner, nooit twee keer dezelfde tegenstander.</span></div>
   </div>${res}`;
@@ -278,16 +360,18 @@ function makeDraw() {
   if (busy) return;
   if (hasScores() && !confirm('Er zijn al uitslagen ingegeven. Een nieuwe loting wist die. Doorgaan?')) return;
   busy = true; render();
-  setTimeout(() => {
-    try {
-      const order = S.players.map(p => p.id);
-      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-      const r = PD.solve(order.length, S.courts, S.rounds, S.equal, { budgetMs: 5000 });
-      S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, at: Date.now(),
-        rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: x.matches.map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
-      save();
-    } finally { busy = false; render(); }
-  }, 40);
+  const n = S.players.length, file = PD.fileName(n, S.courts, S.rounds, S.equal);
+  const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const finish = (r, pre) => {
+    const order = S.fixed ? S.players.map(p => p.id) : shuffled(S.players.map(p => p.id));   // wie welk nummer in het schema krijgt, wordt geloot (of volgt de lijst)
+    S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, pre, at: Date.now(),
+      rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: (S.fixed ? x.matches : shuffled(x.matches)).map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
+    save(); busy = false; render();
+  };
+  const compute = () => setTimeout(() => { try { finish(PD.solve(n, S.courts, S.rounds, S.equal, { budgetMs: 5000 }), false); } catch (e) { busy = false; render(); } }, 40);
+  if (!file) return compute();
+  // Vooraf berekend schema inlezen; lukt dat niet (bv. de site lokaal geopend zonder webserver), dan zelf rekenen.
+  fetch('schemas/' + file).then(r => r.ok ? r.text() : Promise.reject()).then(t => { const r = PD.load(t, n, S.courts, S.rounds, S.equal); if (!r) throw 0; finish(r, true); }).catch(compute);
 }
 function viewOverview() {
   const d = S.draw, rows = S.players.map(p => {
@@ -362,6 +446,48 @@ function viewStand() {
   </table></div><div class="row noprint" style="margin-top:10px"><button onclick="window.print()">🖨 Afdrukken</button></div></div>`;
 }
 
+/* Afdrukblad: het schema op nummers, zonder namen in te geven. De spelers schrijven hun naam naast een nummer. */
+let bladS = null, bladKey = '', bladBusy = false;
+function bladCfg() {
+  const b = S.blad || {}, c = v => Math.round(+v) || 0;
+  return { n: Math.min(40, Math.max(4, c(b.n) || (S.players.length >= 4 ? S.players.length : 16))), courts: Math.min(12, Math.max(1, c(b.courts) || S.courts)), rounds: Math.min(30, Math.max(1, c(b.rounds) || S.rounds)), equal: b.equal ?? S.equal };
+}
+function setBlad(k, v) { S.blad = { ...bladCfg(), [k]: v }; save(); render(); }
+function bladLoad(cfg, key) {
+  bladBusy = true; bladS = null; bladKey = key;
+  const done = r => { if (bladKey !== key) return; bladS = r; bladBusy = false; render(); };
+  const compute = () => setTimeout(() => done(PD.solve(cfg.n, cfg.courts, cfg.rounds, cfg.equal, { budgetMs: 5000 })), 40);
+  const file = PD.fileName(cfg.n, cfg.courts, cfg.rounds, cfg.equal);
+  if (!file) return compute();
+  fetch('schemas/' + file).then(r => r.ok ? r.text() : Promise.reject()).then(t => { const r = PD.load(t, cfg.n, cfg.courts, cfg.rounds, cfg.equal); if (!r) throw 0; done(r); }).catch(compute);
+}
+function viewBlad() {
+  const cfg = bladCfg(), key = JSON.stringify(cfg), pl = PD.plan(cfg.n, cfg.courts, cfg.rounds, cfg.equal), pe = PD.plan(cfg.n, cfg.courts, cfg.rounds, true);
+  if (key !== bladKey) bladLoad(cfg, key);
+  const form = `<div class="card noprint"><h2>Afdrukblad op nummers</h2>
+    <p class="small muted">Een blad dat je vooraf kan afdrukken, zonder namen in te geven: de spelers schrijven hun naam naast een nummer, en het schema zegt per ronde welke nummers samen spelen. Voor dezelfde instelling is het blad altijd hetzelfde.</p>
+    <div class="row">
+      <label>Spelers <input type="number" min="4" max="40" value="${cfg.n}" onchange="setBlad('n',this.value)"></label>
+      <label>Velden <input type="number" min="1" max="12" value="${cfg.courts}" onchange="setBlad('courts',this.value)"></label>
+      <label>Rondes <input type="number" min="1" max="30" value="${cfg.rounds}" onchange="setBlad('rounds',this.value)"></label>
+      <label><input type="checkbox" ${cfg.equal && pe.canEqual ? 'checked' : ''} ${pe.canEqual ? '' : 'disabled'} onchange="setBlad('equal',this.checked)"> Iedereen evenveel matchen</label>
+      <button class="primary" onclick="window.print()" ${bladS ? '' : 'disabled'}>🖨 Afdrukken</button>
+    </div>
+    <p class="small muted" style="margin-bottom:0">Wil je achteraf de uitslagen in de site ingeven? Zet dan de namen in de volgorde van het blad bij Spelers en vink bij Loting "Niet loten" aan.</p></div>`;
+  if (!bladS) return form + `<div class="notice">Schema laden…</div>`;
+  const r = bladS, perfect = !r.partnerRep && !r.oppRep, maxC = Math.max(...r.rounds.map(x => x.matches.length)), anyRest = r.rounds.some(x => x.rest.length);
+  const half = Math.ceil(cfg.n / 2), nameRow = i => i <= cfg.n ? `<td class="nr">${i}</td><td class="line"></td>` : '<td></td><td></td>';
+  const mn = Math.min(...r.played), mx = Math.max(...r.played);
+  return form + `<div class="sheet">
+    <div class="sheet-head"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><div><div class="sheet-title">${esc(S.title || 'Padeltornooi')}</div>
+      <div class="small">${cfg.n} spelers · ${pl.m} ${pl.m === 1 ? 'veld' : 'velden'} · ${cfg.rounds} ${cfg.rounds === 1 ? 'ronde' : 'rondes'} · iedereen speelt ${mn === mx ? mn : mn + ' of ' + mx} matchen</div></div></div>
+    <table class="names">${Array.from({ length: half }, (_, i) => `<tr>${nameRow(i + 1)}${nameRow(i + 1 + half)}</tr>`).join('')}</table>
+    <table class="sched"><tr><th>Ronde</th>${Array.from({ length: maxC }, (_, c) => `<th>Veld ${c + 1}</th>`).join('')}${anyRest ? '<th>Rust</th>' : ''}</tr>
+    ${r.rounds.map((x, i) => `<tr><td class="rn">${i + 1}</td>${Array.from({ length: maxC }, (_, c) => { const m = x.matches[c]; return m ? `<td><b>${m[0] + 1}-${m[1] + 1}</b> tegen <b>${m[2] + 1}-${m[3] + 1}</b><span class="box"></span></td>` : '<td class="muted">–</td>'; }).join('')}${anyRest ? `<td class="rst">${x.rest.map(p => p + 1).join(', ')}</td>` : ''}</tr>`).join('')}</table>
+    <div class="small sheet-foot">${perfect ? 'Niemand speelt twee keer met dezelfde partner of tegen dezelfde tegenstander.' : `In dit schema zijn ${r.partnerRep} herhaalde partner(s) en ${r.oppRep} herhaalde tegenstander(s) niet te vermijden.`} 9-16 betekent: speler 9 speelt samen met speler 16. Noteer de score in het vakje.</div>
+    <div class="small sheet-foot">Padelmix · gemaakt door MKict · mkict.be</div></div>`;
+}
+
 function exportJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
@@ -388,8 +514,9 @@ function viewInstel() {
 
 function render() {
   $('ttl').textContent = S.title || 'Padeltornooi'; document.title = (S.title || 'Padeltornooi') + ' – Padelmix';
+  document.body.classList.toggle('blad', tab === 'blad');
   $('nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${l}</button>`).join('');
-  $('app').innerHTML = ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, instel: viewInstel })[tab]();
+  $('app').innerHTML = ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, blad: viewBlad, instel: viewInstel })[tab]();
 }
 if (typeof document !== 'undefined') render();
 </script>

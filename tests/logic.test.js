@@ -31,4 +31,24 @@ for (const [rounds, each] of [[9, 7], [10, 8]]) {
   assert.strictEqual(r.oppRep, 0, `herhaalde tegenstanders bij ${rounds} rondes`);
   console.log(`20 spelers, 4 velden, ${rounds} rondes: ${each} matchen elk, geen herhalingen (${Date.now() - t0} ms)`);
 }
+// De vooraf berekende schema's in schemas/: elk bestand moet bestaan, geldig zijn en bij zijn instelling passen.
+const dir = path.join(__dirname, '..', 'schemas');
+let files = 0, perfect = 0;
+for (let n = 4; n <= PD.MAXN; n++) for (let courts = 1; courts <= 5; courts++) for (let rounds = 1; rounds <= PD.MAXR; rounds++) for (const equal of [false, true]) {
+  const name = PD.fileName(n, courts, rounds, equal), tag = `${name} (n=${n} velden=${courts} rondes=${rounds} gelijk=${equal})`;
+  assert(name, 'geen bestandsnaam: ' + tag);
+  assert(fs.existsSync(path.join(dir, name)), 'schema ontbreekt: ' + tag);
+  const txt = fs.readFileSync(path.join(dir, name), 'utf8'), r = PD.load(txt, n, courts, rounds, equal);
+  assert(r, 'schema ongeldig: ' + tag);
+  assert(Math.max(...r.played) - Math.min(...r.played) <= 1, 'ongelijk aantal matchen: ' + tag);
+  if (equal && r.plan.canEqual) assert.strictEqual(Math.min(...r.played), Math.max(...r.played), 'niet iedereen evenveel: ' + tag);
+  assert(txt.includes(`# herhaalde partners: ${r.partnerRep} | herhaalde tegenstanders: ${r.oppRep}`), 'kop klopt niet met inhoud: ' + tag);
+  files++; if (!r.partnerRep && !r.oppRep) perfect++;
+}
+fs.readdirSync(dir).forEach(f => assert(/^\d+-\d-\d+(-gelijk)?\.txt$/.test(f), 'vreemd bestand in schemas/: ' + f));
+for (const [name, n, rounds, eq] of [['20-4-9-gelijk.txt', 20, 9, true], ['20-4-10.txt', 20, 10, false], ['20-4-7.txt', 20, 7, false], ['16-4-7.txt', 16, 7, false]]) {
+  const r = PD.load(fs.readFileSync(path.join(dir, name), 'utf8'), n, 4, rounds, eq);
+  assert(r && !r.partnerRep && !r.oppRep, name + ' moet zonder herhalingen zijn');
+}
+console.log(`${files} instellingen hebben een geldig vooraf berekend schema (${fs.readdirSync(dir).length} bestanden), waarvan ${perfect} zonder enige herhaling`);
 console.log('Alle tests geslaagd');

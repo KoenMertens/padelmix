@@ -1,0 +1,7 @@
+# Padelmix: 13 spelers, 3 velden, 3 rondes
+# matchen per speler: 2 of 3
+# herhaalde partners: 0 | herhaalde tegenstanders: 0
+# verschillende mensen ontmoet per speler: 6 tot 9 (van de 12)
+Ronde 1: 6+5 v 13+2 | 4+10 v 1+12 | 3+7 v 9+11 | rust 8
+Ronde 2: 2+6 v 4+3 | 11+5 v 1+8 | 10+12 v 13+9 | rust 7
+Ronde 3: 13+11 v 9+4 | 3+6 v 1+10 | 7+2 v 8+12 | rust 5
