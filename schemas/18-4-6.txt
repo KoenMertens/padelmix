@@ -1,10 +1,11 @@
 # Padelmix: 18 spelers, 4 velden, 6 rondes
 # matchen per speler: 5 of 6
 # herhaalde partners: 0 | herhaalde tegenstanders: 0
+# vaakst dezelfde tegenstander: 1 keer | twee keer na elkaar rusten: 0 keer
 # verschillende mensen ontmoet per speler: 13 tot 17 (van de 17)
-Ronde 1: 9+11 v 3+14 | 5+7 v 16+2 | 6+8 v 13+10 | 17+15 v 12+4 | rust 1 18
-Ronde 2: 15+2 v 13+14 | 12+8 v 1+16 | 17+9 v 10+7 | 6+18 v 11+5 | rust 3 4
-Ronde 3: 10+12 v 5+14 | 15+18 v 6+7 | 4+1 v 16+9 | 8+3 v 2+17 | rust 11 13
-Ronde 4: 17+1 v 5+2 | 8+11 v 4+7 | 16+3 v 6+10 | 9+18 v 13+12 | rust 14 15
-Ronde 5: 3+4 v 13+5 | 8+16 v 14+18 | 11+15 v 1+10 | 9+12 v 2+6 | rust 7 17
-Ronde 6: 4+2 v 10+18 | 8+5 v 15+9 | 17+16 v 11+13 | 14+7 v 3+1 | rust 6 12
+Ronde 1: 11+2 v 12+10 | 5+1 v 6+4 | 9+16 v 17+18 | 15+3 v 8+13 | rust 7 14
+Ronde 2: 18+15 v 12+4 | 11+3 v 6+17 | 9+13 v 5+14 | 16+7 v 10+8 | rust 1 2
+Ronde 3: 1+3 v 9+10 | 8+2 v 14+17 | 18+11 v 7+5 | 16+6 v 12+13 | rust 4 15
+Ronde 4: 2+13 v 1+18 | 10+15 v 5+17 | 4+11 v 8+9 | 7+12 v 3+14 | rust 6 16
+Ronde 5: 15+1 v 14+16 | 8+6 v 18+10 | 7+4 v 17+13 | 12+2 v 5+9 | rust 3 11
+Ronde 6: 3+16 v 2+4 | 12+1 v 17+8 | 15+6 v 7+9 | 18+14 v 10+11 | rust 5 13

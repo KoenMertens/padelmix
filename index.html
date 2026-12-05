@@ -55,6 +55,11 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .court .w{font-weight:700}
 .court input{width:48px;text-align:center;padding:4px}
 .rest{padding-top:8px;font-size:14px}
+.tsw{margin-left:auto;color:#c5dcd3;text-decoration:none;border:1px solid #3a6b5d;padding:5px 10px;border-radius:6px;font-size:14px}
+.tsw:hover{color:#fff}
+.t-list{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.t-list a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
+.t-list a:hover{border-color:var(--accent);background:var(--hi)}
 .maker-logo img{height:42px;width:auto;display:block}
 .sheet{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;max-width:1000px}
 .sheet-head{display:flex;gap:14px;align-items:center;margin-bottom:12px}
@@ -74,7 +79,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .credit a:hover{color:var(--ink)}
 .credit img{height:30px;width:auto;display:block}
 @media print{
-  header nav,.noprint,.maker-logo{display:none!important}
+  header nav,.noprint,.maker-logo,.tsw{display:none!important}
   header{background:none;color:#000;padding:0 0 6px} .credit img{height:24px}
   body.blad header,body.blad .credit{display:none!important} body.blad main{padding:0;max-width:none} .sheet{border:0;padding:0;max-width:none}
   .sheet .sched th,.sheet .sched td{padding:5px 6px;font-size:13px} .sheet .box{width:38px}
@@ -84,7 +89,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
-<header><a class="maker-logo" href="https://mkict.be" target="_blank" rel="noopener" title="Gemaakt door MKict"><img src="mkict-logo-wit.png" alt="MKict" onerror="this.parentNode.remove()"></a><h1>🎾 <span id="ttl"></span></h1><nav id="nav"></nav></header>
+<header><a class="maker-logo" href="https://mkict.be" target="_blank" rel="noopener" title="Gemaakt door MKict"><img src="mkict-logo-wit.png" alt="MKict" onerror="this.parentNode.remove()"></a><h1>🎾 <span id="ttl"></span></h1><nav id="nav"></nav><a id="tsw" class="tsw" href="./" title="Ander tornooi openen of een nieuw aanmaken">📂 Tornooien</a></header>
 <main id="app"></main>
 <footer class="credit"><a href="https://mkict.be" target="_blank" rel="noopener"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><span>Padelmix · gemaakt door <b>MKict</b> · mkict.be</span></a></footer>
 <script>
@@ -263,13 +268,76 @@ const PD = (() => {
 })();
 
 /* =========================================================================
+   Tornooien: elk tornooi heeft een unieke naam en een eigen sleutel in de opslag, zodat meerdere
+   tornooien naast elkaar kunnen bestaan in dezelfde browser (elk in een eigen tabblad, ?t=naam).
+   st = localStorage (of een nagemaakte opslag in de tests). Hoofdletters tellen niet mee voor "uniek".
+   ========================================================================= */
+const TS = (() => {
+  const LEGACY = 'padelmix-v1', PRE = 'padelmix::';
+  const clean = n => String(n ?? '').trim().replace(/\s+/g, ' ').slice(0, 60).trim();
+  const fold = n => clean(n).toLocaleLowerCase('nl');
+  const same = (a, b) => fold(a) === fold(b);
+  const key = n => PRE + clean(n);
+  function names(st) {
+    const out = [];
+    for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k && k.startsWith(PRE) && k.length > PRE.length && clean(k.slice(PRE.length)) === k.slice(PRE.length)) out.push(k.slice(PRE.length)); }
+    return out.sort((a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base' }));
+  }
+  // De bewaarde schrijfwijze van een naam, of '' als het tornooi niet bestaat.
+  const find = (st, n) => names(st).find(x => same(x, n)) || '';
+  // Een vrije naam op basis van n: "Naam", "Naam 2", "Naam 3", …
+  function free(st, n) { const base = clean(n) || 'Padeltornooi'; let name = base; for (let i = 2; find(st, name); i++) name = `${base.slice(0, 55)} ${i}`; return name; }
+  function list(st) {
+    return names(st).map(name => { let players = 0, draw = false; try { const j = JSON.parse(st.getItem(key(name))); players = (j.players || []).length; draw = !!j.draw; } catch (e) {} return { name, players, draw }; });
+  }
+  // Maakt een tornooi aan; weigert een lege of een al bestaande naam ('empty' of 'exists').
+  function create(st, n, state) {
+    const name = clean(n);
+    if (!name) return { error: 'empty' };
+    if (find(st, name)) return { error: 'exists', name: find(st, name) };
+    st.setItem(key(name), JSON.stringify({ ...state, title: name }));
+    return { name };
+  }
+  // Geeft een tornooi een andere naam; alleen de schrijfwijze veranderen (hoofdletters) mag ook.
+  function rename(st, from, n) {
+    const name = clean(n), cur = find(st, from);
+    if (!name) return { error: 'empty' };
+    if (!cur) return { error: 'missing' };
+    const hit = find(st, name);
+    if (hit && !same(hit, cur)) return { error: 'exists', name: hit };
+    let j = {}; try { j = JSON.parse(st.getItem(key(cur))) || {}; } catch (e) {}
+    st.removeItem(key(cur)); st.setItem(key(name), JSON.stringify({ ...j, title: name }));
+    return { name };
+  }
+  const remove = (st, n) => { const cur = find(st, n); if (cur) st.removeItem(key(cur)); };
+  // Vroeger was er maar één tornooi (sleutel padelmix-v1): dat wordt een gewoon tornooi onder zijn eigen naam.
+  function migrate(st) {
+    const raw = st.getItem(LEGACY); if (raw == null) return '';
+    let j = null; try { j = JSON.parse(raw); } catch (e) {}
+    st.removeItem(LEGACY);
+    if (!j || !Array.isArray(j.players) || (!j.players.length && !j.draw)) return '';
+    const name = free(st, j.title); st.setItem(key(name), JSON.stringify({ ...j, title: name })); return name;
+  }
+  return { LEGACY, PRE, clean, same, key, names, find, free, list, create, rename, remove, migrate };
+})();
+
+/* =========================================================================
    Opslag en schermen
    ========================================================================= */
-const KEY = 'padelmix-v1';
 const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: false, blad: null, draw: null });
-let S = fresh(), tab = 'spelers', busy = false, msg = '';
-try { const j = JSON.parse(localStorage.getItem(KEY)); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), j); } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let S = fresh(), tab = 'spelers', busy = false, msg = '', tErr = '';
+// Welk tornooi? ?t=naam in het adres. Zonder naam (of met een naam die hier nog niet bestaat) komt eerst het keuzescherm.
+const T_ASKED = (() => { try { return TS.clean(new URLSearchParams(location.search).get('t')); } catch (e) { return ''; } })();
+const tUrl = name => location.pathname + (name ? '?t=' + encodeURIComponent(name) : '');
+let storageOk = true, TID = '';
+try { localStorage.setItem('padelmix-test', '1'); localStorage.removeItem('padelmix-test'); } catch (e) { storageOk = false; }
+if (storageOk) {
+  const moved = TS.migrate(localStorage);
+  if (moved && !T_ASKED) { location.replace(tUrl(moved)); }       // het tornooi van vroeger opent meteen onder zijn naam
+  TID = T_ASKED ? TS.find(localStorage, T_ASKED) : '';
+  if (TID) { try { const j = JSON.parse(localStorage.getItem(TS.key(TID))); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), j); } catch (e) {} S.title = TID; }
+} else if (T_ASKED) { TID = T_ASKED; S.title = TID; }                // opslaan lukt niet: het tornooi leeft alleen in dit venster
+const save = () => { if (!TID || !storageOk) return; try { localStorage.setItem(TS.key(TID), JSON.stringify(S)); } catch (e) {} };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 const cleanName = t => String(t || '').replace(/\s+/g, ' ').trim();
@@ -279,7 +347,7 @@ const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => 
 const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
 
 const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['blad', 'Afdrukblad'], ['instel', 'Instellingen & back-up']];
-function go(t) { tab = t; msg = ''; render(); }
+function go(t) { tab = t; msg = ''; tErr = ''; render(); }
 
 function addNames(list) {
   let added = 0, dup = 0;
@@ -496,24 +564,61 @@ function exportJson() {
 }
 function importJson(file) {
   if (!file) return;
-  file.text().then(t => { const j = JSON.parse(t); if (!j || !Array.isArray(j.players)) throw 0; S = Object.assign(fresh(), j); save(); msg = 'Tornooi ingeladen.'; render(); })
+  file.text().then(t => { const j = JSON.parse(t); if (!j || !Array.isArray(j.players)) throw 0; S = Object.assign(fresh(), j, { title: TID }); save(); msg = `Back-up ingeladen in het tornooi ${TID}.`; render(); })
     .catch(() => { msg = 'Dit bestand is geen geldige back-up.'; render(); });
 }
-function newTournament(keep) {
-  if (!confirm(keep ? 'Nieuw tornooi starten met dezelfde spelers? De loting en uitslagen worden gewist.' : 'Alles wissen en een leeg tornooi starten?')) return;
-  const old = S; S = fresh(); if (keep) { S.players = old.players; S.nextId = old.nextId; S.courts = old.courts; S.rounds = old.rounds; S.equal = old.equal; }
-  save(); go('spelers');
+const tMsg = r => r.error === 'empty' ? 'Geef het tornooi een naam.' : `Er bestaat al een tornooi met de naam "${r.name}". Kies een andere naam of open het bestaande tornooi.`;
+function renameTournament(v) {
+  if (!storageOk) return;
+  const r = TS.rename(localStorage, TID, v);
+  if (r.error) { msg = tMsg(r); render(); return; }
+  TID = r.name; S.title = TID; save(); history.replaceState(null, '', tUrl(TID)); msg = 'Naam aangepast.'; render();
+}
+// Nieuw tornooi vanuit de instellingen (met of zonder de spelers van dit tornooi) of vanuit het keuzescherm.
+function createTournament(inputId, keep) {
+  const name = TS.clean($(inputId)?.value), st = fresh();
+  if (keep) Object.assign(st, { players: S.players, nextId: S.nextId, courts: S.courts, rounds: S.rounds, equal: S.equal, rank: S.rank });
+  let r;
+  try { r = TS.create(localStorage, name, st); } catch (e) { r = name ? { name } : { error: 'empty' }; }
+  if (r.error) { tErr = tMsg(r); msg = ''; render(); $(inputId)?.focus(); return; }
+  location.href = tUrl(r.name);
+}
+function deleteTournament() {
+  if (!confirm(`Het tornooi "${TID}" met alle spelers en uitslagen verwijderen? Dit kan niet ongedaan gemaakt worden.`)) return;
+  TS.remove(localStorage, TID); location.href = tUrl('');
 }
 function viewInstel() {
   return `${msg ? `<div class="notice">${esc(msg)}</div>` : ''}
-  <div class="card"><h2>Tornooi</h2><label>Naam <input value="${esc(S.title)}" style="width:280px" onchange="S.title=cleanName(this.value)||'Padeltornooi';save();render()"></label></div>
+  <div class="card"><h2>Tornooi</h2><label>Naam <input value="${esc(TID)}" maxlength="60" style="width:280px" onchange="renameTournament(this.value)"></label>
+    <p class="small muted" style="margin-bottom:0">Elk tornooi heeft een unieke naam en bewaart zijn eigen spelers en uitslagen. Via 📂 Tornooien open je een ander tornooi, eventueel in een tweede tabblad.</p></div>
   <div class="card"><h2>Back-up</h2><p class="small muted">Alles wordt automatisch in deze browser bewaard. Download een back-up om het tornooi te bewaren of op een ander toestel verder te werken.</p>
     <div class="row"><button onclick="exportJson()">Back-up downloaden</button><label>Back-up inladen <input type="file" accept=".json,application/json" onchange="importJson(this.files[0])"></label></div></div>
-  <div class="card"><h2>Nieuw tornooi</h2><div class="row"><button onclick="newTournament(true)">Nieuw tornooi, zelfde spelers</button><button class="danger" onclick="newTournament(false)">Alles wissen</button></div></div>`;
+  <div class="card"><h2>Nieuw tornooi</h2>
+    <div class="row"><label>Naam <input id="tNew2" maxlength="60" placeholder="bv. Zomertornooi" style="width:240px"></label>
+      <button onclick="createTournament('tNew2',true)">Aanmaken met dezelfde spelers</button><button onclick="createTournament('tNew2',false)">Leeg aanmaken</button></div>
+    ${tErr ? `<p style="color:var(--bad);margin-bottom:0">${esc(tErr)}</p>` : ''}
+    <p class="small muted" style="margin-bottom:0">Dit tornooi blijft bestaan; het nieuwe opent onder zijn eigen naam.</p></div>
+  <div class="card"><h2>Tornooi verwijderen</h2><button class="danger" onclick="deleteTournament()">Dit tornooi verwijderen</button></div>`;
+}
+function viewChooser() {
+  let list = []; try { list = TS.list(localStorage); } catch (e) {}
+  return `${!storageOk ? `<div class="notice bad">Deze browser laat niet toe om gegevens te bewaren (privévenster?). Een tornooi blijft dan alleen bestaan zolang dit venster open is.</div>` : ''}
+    ${T_ASKED && !tErr ? `<div class="notice">Het tornooi <b>${esc(T_ASKED)}</b> bestaat nog niet in deze browser. Maak het hieronder aan of open een ander tornooi.</div>` : ''}
+    <div class="card"><h2>Bestaand tornooi openen</h2>
+    ${list.length ? `<div class="t-list">${list.map(t => `<a href="${esc(tUrl(t.name))}"><b>${esc(t.name)}</b><span class="muted small">${t.players} ${t.players === 1 ? 'speler' : 'spelers'}${t.draw ? ' · loting gemaakt' : ''}</span></a>`).join('')}</div>` : `<p class="muted">Nog geen tornooien in deze browser.</p>`}</div>
+    <div class="card"><h2>Nieuw tornooi aanmaken</h2>
+    <p class="muted">Elk tornooi heeft een eigen, unieke naam en bewaart zijn eigen spelers en uitslagen. Zo kan je in dezelfde browser meerdere tornooien naast elkaar openen, elk in een eigen tabblad.</p>
+    <div class="row"><label>Naam van het tornooi <input id="tNew" maxlength="60" placeholder="bv. Vriendentornooi mei" value="${esc(tErr ? ($('tNew')?.value ?? '') : T_ASKED)}" style="width:260px" onkeydown="if(event.key==='Enter')createTournament('tNew',false)"></label>
+    <button class="primary" onclick="createTournament('tNew',false)">Aanmaken en openen</button></div>
+    ${tErr ? `<p style="color:var(--bad)">${esc(tErr)}</p>` : ''}</div>`;
 }
 
 function render() {
-  $('ttl').textContent = S.title || 'Padeltornooi'; document.title = (S.title || 'Padeltornooi') + ' – Padelmix';
+  if (!TID) {
+    $('ttl').textContent = 'Kies een tornooi'; document.title = 'Padelmix'; document.body.classList.remove('blad');
+    $('nav').innerHTML = ''; $('tsw').hidden = true; $('app').innerHTML = viewChooser(); return;
+  }
+  $('ttl').textContent = TID; document.title = TID + ' – Padelmix';
   document.body.classList.toggle('blad', tab === 'blad');
   $('nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${l}</button>`).join('');
   $('app').innerHTML = ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, blad: viewBlad, instel: viewInstel })[tab]();

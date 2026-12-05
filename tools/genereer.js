@@ -10,23 +10,10 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const src = html.match(/<script>([\s\S]*?)<\/script>/)[1].split('/* =========================================================================\n   Opslag')[0];
 const PD = new Function(src + '\nreturn PD;')();
 
-const { stats, lbConsec, lbMaxO } = require('./audit.js');
+const { full, score, atBounds, header } = require('./audit.js');
 const args = process.argv.slice(2), better = args.includes('--beter');
 const maxR = +(args.find(a => /^r=\d+$/.test(a)) || 'r=' + PD.MAXR).slice(2);
 const [part, parts] = (args.find(a => /^\d+\/\d+$/.test(a)) || '1/1').split('/').map(Number);
-// Volgorde van belang: partner, tegenstander, twee keer na elkaar rusten, vaakst dezelfde tegenstander, variatie.
-const full = (n, c) => { const s = stats(n, c.rounds); return { ...s, lbC: lbConsec(n, c.rounds), lbM: lbMaxO(n, s.played), meetRep: c.meetRep, met: c.met }; };
-const score = s => s.pRep * 1e12 + s.oRep * 1e9 + s.consec * 1e6 + s.maxO * 1e4 + s.meetRep;        // kleiner = beter
-const atBounds = s => s.pRep <= s.lbP && s.oRep <= s.lbO && s.consec <= s.lbC && s.maxO <= s.lbM;
-const header = (n, m, rounds, eq, s) => {
-  const mn = Math.min(...s.played), mx = Math.max(...s.played);
-  return `# Padelmix: ${n} spelers, ${m} ${m === 1 ? 'veld' : 'velden'}, ${rounds} ${rounds === 1 ? 'ronde' : 'rondes'}${eq ? ', iedereen evenveel matchen' : ''}\n`
-    + `# matchen per speler: ${mn === mx ? mn : mn + ' of ' + mx}\n`
-    + `# herhaalde partners: ${s.pRep} | herhaalde tegenstanders: ${s.oRep}\n`
-    + `# vaakst dezelfde tegenstander: ${s.maxO} keer | twee keer na elkaar rusten: ${s.consec} keer\n`
-    + `# verschillende mensen ontmoet per speler: ${Math.min(...s.met)} tot ${Math.max(...s.met)} (van de ${n - 1})\n`;
-};
-
 const jobs = [];
 for (let n = 4; n <= PD.MAXN; n++) for (let m = 1; m <= Math.min(5, Math.floor(n / 4)); m++) for (let r = 1; r <= maxR; r++) for (const eq of [false, true]) {
   const name = PD.fileName(n, m, r, eq);

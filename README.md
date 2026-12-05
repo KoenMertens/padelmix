@@ -33,9 +33,13 @@ De site rekent niets uit: voor 4 tot 20 spelers, 1 tot 5 velden en 1 tot 12 rond
 - Exacte solver: `python3 tools/exact.py <spelers> <velden> <rondes> [gelijk|x] [seconden]` (OR-Tools CP-SAT) vindt een perfect schema of bewijst dat er geen bestaat. De bewijzen staan in `tools/bewijzen.json`; `node tools/bewaar.js <json>` zet een gevonden schema in `schemas/`.
 - Buiten dat bereik (meer dan 20 spelers of meer dan 12 rondes), of als je `index.html` lokaal opent zonder webserver, rekent de site het schema nog zelf uit. Dat duurt enkele seconden.
 
+## Meerdere tornooien
+
+Elk tornooi heeft een eigen, unieke naam en bewaart zijn eigen spelers, loting en uitslagen. Zonder naam in het adres toont de site het keuzescherm: een bestaand tornooi openen of een nieuw aanmaken. Een tornooi opent op `index.html?t=naam`, dus je kan er meerdere naast elkaar open hebben, elk in een eigen tabblad. Een naam die al bestaat wordt geweigerd (hoofdletters tellen niet mee), ook bij hernoemen. Via *Instellingen & back-up* geef je een tornooi een andere naam, maak je een nieuw tornooi met dezelfde spelers, of verwijder je het.
+
 ## Gegevens
 
-Alles wordt automatisch in de browser bewaard (`localStorage`). Via *Instellingen & back-up* download je het tornooi als JSON-bestand en laad je het elders weer in.
+Alles wordt automatisch in de browser bewaard (`localStorage`, één sleutel `padelmix::naam` per tornooi). Via *Instellingen & back-up* download je het tornooi als JSON-bestand en laad je het elders weer in.
 
 ## Gratis hosten
 

@@ -23,7 +23,21 @@ function stats(n, rounds) {
 // ondergrens voor twee keer na elkaar rusten: per overgang wie niet anders kan
 const lbConsec = (n, rounds) => rounds.slice(1).reduce((s, r, i) => s + Math.max(0, r.rest.length + rounds[i].rest.length - n), 0);
 const lbMaxO = (n, played) => Math.max(...played.map(k => Math.ceil(2 * k / (n - 1))));
-module.exports = { PD, stats, lbConsec, lbMaxO };
+// Hoe goed is een schema? Kleiner = beter. Een herhaalde partner is het ergst; twee keer na elkaar rusten telt
+// als 2 herhaalde tegenstanders; daarna hoe vaak hetzelfde paar tegenover elkaar staat, en dan de variatie.
+const full = (n, c) => { const s = stats(n, c.rounds); return { ...s, lbC: lbConsec(n, c.rounds), lbM: lbMaxO(n, s.played), meetRep: c.meetRep, met: c.met }; };
+const score = s => s.pRep * 1e9 + (s.oRep + 2 * s.consec) * 1e5 + s.maxO * 1e3 + s.meetRep;
+const atBounds = s => s.pRep <= s.lbP && s.oRep <= s.lbO && s.consec <= s.lbC && s.maxO <= s.lbM;
+const header = (n, m, rounds, eq, s) => {
+  const mn = Math.min(...s.played), mx = Math.max(...s.played);
+  return `# Padelmix: ${n} spelers, ${m} ${m === 1 ? 'veld' : 'velden'}, ${rounds} ${rounds === 1 ? 'ronde' : 'rondes'}${eq ? ', iedereen evenveel matchen' : ''}\n`
+    + `# matchen per speler: ${mn === mx ? mn : mn + ' of ' + mx}\n`
+    + `# herhaalde partners: ${s.pRep} | herhaalde tegenstanders: ${s.oRep}\n`
+    + `# vaakst dezelfde tegenstander: ${s.maxO} keer | twee keer na elkaar rusten: ${s.consec} keer\n`
+    + `# verschillende mensen ontmoet per speler: ${Math.min(...s.met)} tot ${Math.max(...s.met)} (van de ${n - 1})\n`;
+};
+
+module.exports = { PD, stats, lbConsec, lbMaxO, full, score, atBounds, header };
 if (require.main === module) main();
 function main() {
 for (let n = 4; n <= PD.MAXN; n++) for (let m = 1; m <= Math.min(5, Math.floor(n / 4)); m++) for (let r = 1; r <= maxR; r++) for (const eq of [false, true]) {

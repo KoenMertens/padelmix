@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const src = html.match(/<script>([\s\S]*?)<\/script>/)[1].split('/* =========================================================================\n   Opslag')[0];
-const PD = new Function(src + '\nreturn PD;')();
+const { PD, TS } = new Function(src + '\nreturn { PD, TS };')();
 
 let seed = 42;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
@@ -51,4 +51,23 @@ for (const [name, n, rounds, eq] of [['20-4-9-gelijk.txt', 20, 9, true], ['20-4-
   assert(r && !r.partnerRep && !r.oppRep, name + ' moet zonder herhalingen zijn');
 }
 console.log(`${files} instellingen hebben een geldig vooraf berekend schema (${fs.readdirSync(dir).length} bestanden), waarvan ${perfect} zonder enige herhaling`);
+// Meerdere tornooien in één browser: unieke namen, hernoemen, verwijderen, overzetten van de oude opslag.
+{
+  const mem = new Map(), st = { get length() { return mem.size; }, key: i => [...mem.keys()][i], getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+  st.setItem(TS.LEGACY, JSON.stringify({ title: 'Oud tornooi', players: [{ id: 1, name: 'A' }], draw: null }));
+  assert.strictEqual(TS.migrate(st), 'Oud tornooi'); assert.strictEqual(st.getItem(TS.LEGACY), null);
+  assert.deepStrictEqual(TS.names(st), ['Oud tornooi']);
+  assert.deepStrictEqual(TS.create(st, '  Zomer   2027 ', { players: [] }), { name: 'Zomer 2027' });
+  assert.strictEqual(TS.create(st, 'zomer 2027', { players: [] }).error, 'exists');
+  assert.strictEqual(TS.create(st, '   ', { players: [] }).error, 'empty');
+  assert.strictEqual(TS.find(st, 'ZOMER 2027'), 'Zomer 2027');
+  assert.strictEqual(TS.rename(st, 'Zomer 2027', 'oud TORNOOI').error, 'exists');
+  assert.deepStrictEqual(TS.rename(st, 'Zomer 2027', 'zomer 2027'), { name: 'zomer 2027' });          // alleen schrijfwijze
+  assert.deepStrictEqual(TS.rename(st, 'zomer 2027', 'Winter'), { name: 'Winter' });
+  assert.strictEqual(JSON.parse(st.getItem(TS.key('Winter'))).title, 'Winter');
+  assert.deepStrictEqual(TS.list(st).map(x => [x.name, x.players]), [['Oud tornooi', 1], ['Winter', 0]]);
+  assert.strictEqual(TS.free(st, 'Winter'), 'Winter 2');
+  TS.remove(st, 'WINTER'); assert.deepStrictEqual(TS.names(st), ['Oud tornooi']);
+  console.log('Tornooien: unieke namen, hernoemen, verwijderen en overzetten in orde');
+}
 console.log('Alle tests geslaagd');
