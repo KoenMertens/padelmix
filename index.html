@@ -7,16 +7,18 @@
 <style>
 :root{
   --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --muted:#677084; --line:#dde1e8;
-  --accent:#0b7a53; --accent-ink:#fff; --ok:#1a7f37; --warn:#b35900; --bad:#c62828;
-  --hi:#eaf7f1; --done:#f0f7f1;
+  --accent:#1f6feb; --accent-ink:#fff; --ok:#1a7f37; --warn:#b35900; --bad:#c62828;
+  --hi:#eef4ff; --done:#f0f7f1;
 }
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:#12332a;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header{background:#18202f;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 header h1{font-size:18px;margin:0 12px 0 0;font-weight:650}
+/* MKict-regenboog (de kleuren van het logo) als lijn onder de kop */
+header{border-bottom:4px solid;border-image:linear-gradient(90deg,#e53935,#fb8c00,#fdd835,#43a047,#00acc1,#1e88e5,#8e24aa,#d81b60) 1}
 nav{display:flex;flex-wrap:wrap;gap:4px}
-nav button{background:transparent;color:#c5dcd3;border:0;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer}
-nav button.active{background:#24574a;color:#fff}
+nav button{background:transparent;color:#c9d1e0;border:0;padding:7px 12px;border-radius:6px;font:inherit;cursor:pointer}
+nav button.active{background:#2d3a52;color:#fff}
 nav button:hover{color:#fff}
 main{padding:16px;max-width:1200px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
@@ -55,17 +57,17 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .court .w{font-weight:700}
 .court input{width:48px;text-align:center;padding:4px}
 .rest{padding-top:8px;font-size:14px}
-.pn{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;background:#e3efe9;color:#24574a;font-size:12px;font-weight:700;text-align:center}
-.help-btn{margin-left:auto;width:30px;height:30px;padding:0;border-radius:50%;background:transparent;color:#c5dcd3;border:1px solid #3a6b5d;font-weight:700}
+.pn{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;background:#e4ecfb;color:#1f4fa8;font-size:12px;font-weight:700;text-align:center}
+.help-btn{margin-left:auto;width:30px;height:30px;padding:0;border-radius:50%;background:transparent;color:#c9d1e0;border:1px solid #46536e;font-weight:700}
 .help-btn:hover{color:#fff;border-color:#fff}
-.intro{border-color:var(--accent);background:#f4fbf8}
+.intro{border-color:var(--accent);background:#f7faff}
 .intro .intro-head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .intro .intro-head h2{margin:0}
 .intro ol{margin:10px 0 8px;padding-left:22px}
 .intro li{margin:0 0 6px}
 .intro p{margin:6px 0 0}
 .intro a{color:var(--accent);overflow-wrap:anywhere}
-.tsw{color:#c5dcd3;text-decoration:none;border:1px solid #3a6b5d;padding:5px 10px;border-radius:6px;font-size:14px}
+.tsw{color:#c9d1e0;text-decoration:none;border:1px solid #46536e;padding:5px 10px;border-radius:6px;font-size:14px}
 .tsw:hover{color:#fff}
 .t-list{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .t-list a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink)}
@@ -93,7 +95,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .credit img{height:30px;width:auto;display:block}
 @media print{
   header nav,.noprint,.maker-logo,.tsw,.help-btn{display:none!important}
-  header{background:none;color:#000;padding:0 0 6px} .credit img{height:24px}
+  header{background:none;color:#000;padding:0 0 6px;border:0} .credit img{height:24px}
   body.blad header,body.blad .credit{display:none!important} body.blad main{padding:0;max-width:none} .sheet{border:0;padding:0;max-width:none}
   .sheet:not(.big) .sched th,.sheet:not(.big) .sched td{padding:5px 6px;font-size:13px} .sheet:not(.big) .box{width:38px}
   .sheet.big .sched{break-before:page} @page{margin:10mm}
