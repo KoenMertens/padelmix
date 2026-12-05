@@ -108,7 +108,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 <body>
 <header><a class="maker-logo" href="https://mkict.be" target="_blank" rel="noopener" title="Gemaakt door MKict"><img src="mkict-logo-wit.png" alt="MKict" onerror="this.parentNode.remove()"></a><h1>🎾 <span id="ttl"></span></h1><nav id="nav"></nav><button id="helpb" class="help-btn" onclick="toggleHelp()" title="Hoe werkt het?" aria-label="Uitleg">?</button><a id="tsw" class="tsw" href="./" title="Ander tornooi openen of een nieuw aanmaken">📂 Tornooien</a></header>
 <main id="app"></main>
-<footer class="credit"><a href="https://mkict.be" target="_blank" rel="noopener"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><span>Padelmix · gemaakt door <b>MKict</b> · mkict.be</span></a><span class="noprint">· suggesties welkom: <a href="mailto:info@mkict.be">info@mkict.be</a></span><span class="noprint" id="teller" hidden></span></footer>
+<footer class="credit"><a href="https://mkict.be" target="_blank" rel="noopener"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><span>Padelmix · gemaakt door <b>MKict</b> · mkict.be</span></a><span class="noprint">· suggesties welkom: <a href="mailto:info@mkict.be">info@mkict.be</a></span></footer>
 <script>
 /* =========================================================================
    Logica van de loting (PD). Draait ook in Node voor de tests.
@@ -702,19 +702,9 @@ function render() {
   $('nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${l}</button>`).join('');
   $('app').innerHTML = introIf(tab === 'spelers') + ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, blad: viewBlad, links: viewLinks, instel: viewInstel })[tab]();
 }
-/* Bezoekersteller: lokaal, zonder externe dienst. Telt hoe vaak de site op dit toestel (in deze browser) geopend werd;
-   één keer per browsersessie, dus herladen of van tornooi wisselen telt niet opnieuw. Alleen zichtbaar met ?teller in het adres. */
-function teller() {
-  let n = 0;
-  try {
-    n = Math.max(0, parseInt(localStorage.getItem('padelmix-bezoeken'), 10) || 0);
-    if (sessionStorage.getItem('padelmix-geteld') !== '1') { n++; localStorage.setItem('padelmix-bezoeken', n); sessionStorage.setItem('padelmix-geteld', '1'); }
-  } catch (e) { return; }
-  let show = false; try { show = new URLSearchParams(location.search).has('teller'); } catch (e) {}
-  if (!n || !show) return;                 // niet zichtbaar voor bezoekers: alleen met ?teller in het adres
-  const el = $('teller'); el.textContent = `· ${n.toLocaleString('nl-BE')} ${n === 1 ? 'bezoek' : 'bezoeken'} op dit toestel`; el.title = 'Lokale teller: telt alleen de bezoeken in deze browser op dit toestel.'; el.hidden = false;
-}
-if (typeof document !== 'undefined') { render(); teller(); }
+// Opruimen: de vroegere lokale bezoekersteller is verwijderd; wis wat die in de browser bewaarde.
+try { localStorage.removeItem('padelmix-bezoeken'); sessionStorage.removeItem('padelmix-geteld'); } catch (e) {}
+if (typeof document !== 'undefined') render();
 </script>
 </body>
 </html>
