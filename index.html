@@ -610,23 +610,28 @@ function viewBlad() {
 }
 
 const LINKS = [
-  ['Tennis en Padel Vlaanderen', [
-    ['Spelregels padel', 'https://www.tennisenpadelvlaanderen.be/padel/spelregels-padel', 'De officiële uitleg van de spelregels.'],
-    ['Zoek een club', 'https://www.tennisenpadelvlaanderen.be/zoek-een-club', 'Clubs en terreinen in je buurt.'],
-    ['Zoek een speler', 'https://www.tennisenpadelvlaanderen.be/zoek-een-speler', 'Klassement en resultaten van een speler.'],
-    ['Zoek een tornooi', 'https://www.tennisenpadelvlaanderen.be/zoek-een-tornooi', 'Officiële tornooien om aan deel te nemen.'],
-    ['Tennis en Padel Vlaanderen', 'https://www.tennisenpadelvlaanderen.be/', 'De startpagina van de federatie.']]],
-  ['Statistieken (onafhankelijke sites)', [
-    ['Padelstats', 'https://padelstats.be/', 'Voorspelt klassementen van Vlaamse padelspelers.'],
-    ['PadelTrack', 'https://www.padeltrack.be/', 'Tornooien, interclub, spelers en clubs opvolgen.']]],
   ['MKict', [
     ['MKict', 'https://mkict.be', 'De maker van Padelmix.'],
     ['Tafeltennis clubkampioenschap', 'https://koenmertens.github.io/clubkampioenschap-tafeltennis/', 'Dezelfde soort app voor een tafeltennistornooi met poules en eindrondes.'],
     ['Suggestie of fout melden', 'mailto:info@mkict.be', 'info@mkict.be: we staan open voor suggesties en optimalisaties.']]],
+  ['Clubs', [
+    ['Bonair Sport', 'https://www.bonairsport.be/padel', 'Padel bij Bonair Sport in Herzele.'],
+    ['EEG Padel', 'https://www.eendrachtelenegrotenberge.be/single-post/eeg-padel', 'Padelclub van Eendracht Elene Grotenberge (Zottegem).'],
+    ['EEG Padel: terrein reserveren', 'https://www.tennisenpadelvlaanderen.be/nl/clubdashboard/reserveer-een-terrein?clubId=1952898', 'Reserveren via Tennis en Padel Vlaanderen.'],
+    ['Waar kan ik padellen?', 'https://www.waarkanikpadellen.be/padelclubs/', 'Onafhankelijke gids met alle padelclubs in België.']]],
+  ['Tennis en Padel Vlaanderen', [
+    ['Tennis en Padel Vlaanderen', 'https://www.tennisenpadelvlaanderen.be/', 'De startpagina van de federatie.'],
+    ['Spelregels padel', 'https://www.tennisenpadelvlaanderen.be/padel/spelregels-padel', 'De officiële uitleg van de spelregels.'],
+    ['Zoek een club', 'https://www.tennisenpadelvlaanderen.be/zoek-een-club', 'Clubs en terreinen in je buurt.'],
+    ['Zoek een speler', 'https://www.tennisenpadelvlaanderen.be/zoek-een-speler', 'Klassement en resultaten van een speler.'],
+    ['Zoek een tornooi', 'https://www.tennisenpadelvlaanderen.be/zoek-een-tornooi', 'Officiële tornooien om aan deel te nemen.']]],
+  ['Statistieken (onafhankelijke sites)', [
+    ['Padelstats', 'https://padelstats.be/', 'Voorspelt klassementen van Vlaamse padelspelers.'],
+    ['PadelTrack', 'https://www.padeltrack.be/', 'Tornooien, interclub, spelers en clubs opvolgen.']]],
 ];
 function viewLinks() {
   return `<div class="grid">${LINKS.map(([h, items]) => `<div class="card"><h2>${h}</h2><ul class="links">${items.map(([t, u, d]) => `<li><a href="${u}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${t}</a><div class="small muted">${d}</div></li>`).join('')}</ul></div>`).join('')}</div>
-  <p class="small muted">Padelmix is niet verbonden aan Tennis en Padel Vlaanderen of aan de statistieksites.</p>`;
+  <p class="small muted">Padelmix is niet verbonden aan Tennis en Padel Vlaanderen, de clubs of de andere sites.</p>`;
 }
 
 function exportJson() {

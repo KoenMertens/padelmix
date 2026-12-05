@@ -57,7 +57,7 @@ Controleert de zoeker op 680 combinaties van spelers, velden en rondes, en contr
 
 ## Nuttige links
 
-Het tabblad *Nuttige links* verwijst naar Tennis en Padel Vlaanderen (spelregels, club, speler of tornooi zoeken), naar de onafhankelijke statistieksites Padelstats en PadelTrack, en naar MKict.
+Het tabblad *Nuttige links* verwijst bovenaan naar MKict, dan naar clubs (Bonair Sport, EEG Padel, de clubgids waarkanikpadellen.be), Tennis en Padel Vlaanderen (spelregels, club, speler of tornooi zoeken) en de onafhankelijke statistieksites Padelstats en PadelTrack. De lijst staat in `LINKS` in `index.html`.
 
 ## Uitleg en suggesties
 
