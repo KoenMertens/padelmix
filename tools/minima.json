@@ -1,0 +1,38 @@
+{
+ "11-2-7.txt": {
+  "bewezen_minimum_tegenstanders": 0,
+  "zeker": false
+ },
+ "12-3-5.txt": {
+  "bewezen_minimum_tegenstanders": 0,
+  "zeker": false
+ },
+ "13-3-7.txt": {
+  "bewezen_minimum_tegenstanders": 0,
+  "zeker": false
+ },
+ "5-1-2.txt": {
+  "bewezen_minimum_tegenstanders": 1,
+  "zeker": true
+ },
+ "6-1-3.txt": {
+  "bewezen_minimum_tegenstanders": 1,
+  "zeker": true
+ },
+ "7-1-5.txt": {
+  "bewezen_minimum_tegenstanders": 1,
+  "zeker": true
+ },
+ "9-2-4.txt": {
+  "bewezen_minimum_tegenstanders": 1,
+  "zeker": false
+ },
+ "9-2-5-gelijk.txt": {
+  "bewezen_minimum_tegenstanders": 1,
+  "zeker": false
+ },
+ "9-2-5.txt": {
+  "bewezen_minimum_tegenstanders": 1,
+  "zeker": false
+ }
+}

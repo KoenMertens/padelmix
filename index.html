@@ -57,6 +57,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .court .w{font-weight:700}
 .court input{width:48px;text-align:center;padding:4px}
 .rest{padding-top:8px;font-size:14px}
+.links{list-style:none;margin:0;padding:0}.links li{padding:6px 0;border-bottom:1px solid var(--line)}.links li:last-child{border-bottom:0}.links a{color:var(--accent);font-weight:600;text-decoration:none}.links a:hover{text-decoration:underline}
 .pn{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;background:#e4ecfb;color:#1f4fa8;font-size:12px;font-weight:700;text-align:center}
 .help-btn{margin-left:auto;width:30px;height:30px;padding:0;border-radius:50%;background:transparent;color:#c9d1e0;border:1px solid #46536e;font-weight:700}
 .help-btn:hover{color:#fff;border-color:#fff}
@@ -364,7 +365,7 @@ const pnum = id => S.draw?.nrs ? `<span class="pn">${S.draw.ids.indexOf(id) + 1}
 const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => m.s1 != null || m.s2 != null));
 const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
 
-const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['blad', 'Afdrukblad'], ['instel', 'Instellingen & back-up']];
+const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['blad', 'Afdrukblad'], ['links', 'Nuttige links'], ['instel', 'Instellingen & back-up']];
 function go(t) { tab = t; msg = ''; tErr = ''; render(); }
 
 function addNames(list) {
@@ -608,6 +609,26 @@ function viewBlad() {
     <div class="small sheet-foot">Padelmix · gemaakt door MKict · mkict.be</div></div>`;
 }
 
+const LINKS = [
+  ['Tennis en Padel Vlaanderen', [
+    ['Spelregels padel', 'https://www.tennisenpadelvlaanderen.be/padel/spelregels-padel', 'De officiële uitleg van de spelregels.'],
+    ['Zoek een club', 'https://www.tennisenpadelvlaanderen.be/zoek-een-club', 'Clubs en terreinen in je buurt.'],
+    ['Zoek een speler', 'https://www.tennisenpadelvlaanderen.be/zoek-een-speler', 'Klassement en resultaten van een speler.'],
+    ['Zoek een tornooi', 'https://www.tennisenpadelvlaanderen.be/zoek-een-tornooi', 'Officiële tornooien om aan deel te nemen.'],
+    ['Tennis en Padel Vlaanderen', 'https://www.tennisenpadelvlaanderen.be/', 'De startpagina van de federatie.']]],
+  ['Statistieken (onafhankelijke sites)', [
+    ['Padelstats', 'https://padelstats.be/', 'Voorspelt klassementen van Vlaamse padelspelers.'],
+    ['PadelTrack', 'https://www.padeltrack.be/', 'Tornooien, interclub, spelers en clubs opvolgen.']]],
+  ['MKict', [
+    ['MKict', 'https://mkict.be', 'De maker van Padelmix.'],
+    ['Tafeltennis clubkampioenschap', 'https://koenmertens.github.io/clubkampioenschap-tafeltennis/', 'Dezelfde soort app voor een tafeltennistornooi met poules en eindrondes.'],
+    ['Suggestie of fout melden', 'mailto:info@mkict.be', 'info@mkict.be: we staan open voor suggesties en optimalisaties.']]],
+];
+function viewLinks() {
+  return `<div class="grid">${LINKS.map(([h, items]) => `<div class="card"><h2>${h}</h2><ul class="links">${items.map(([t, u, d]) => `<li><a href="${u}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${t}</a><div class="small muted">${d}</div></li>`).join('')}</ul></div>`).join('')}</div>
+  <p class="small muted">Padelmix is niet verbonden aan Tennis en Padel Vlaanderen of aan de statistieksites.</p>`;
+}
+
 function exportJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }));
@@ -673,7 +694,7 @@ function render() {
   $('ttl').textContent = TID; document.title = TID + ' – Padelmix';
   document.body.classList.toggle('blad', tab === 'blad');
   $('nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${l}</button>`).join('');
-  $('app').innerHTML = introIf(tab === 'spelers') + ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, blad: viewBlad, instel: viewInstel })[tab]();
+  $('app').innerHTML = introIf(tab === 'spelers') + ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, blad: viewBlad, links: viewLinks, instel: viewInstel })[tab]();
 }
 if (typeof document !== 'undefined') render();
 </script>

@@ -31,6 +31,8 @@ De site rekent niets uit: voor 4 tot 20 spelers, 1 tot 5 velden en 1 tot 12 rond
 - Opnieuw rekenen: `node tools/genereer.js` maakt wat ontbreekt, `node tools/genereer.js --beter` probeert alles opnieuw en vervangt een schema alleen als het nieuwe beter is. De zoekmethode is simulated annealing.
 - Het volledige overzicht staat in [OVERZICHT.md](OVERZICHT.md): per instelling of het schema perfect is, bewezen onmogelijk, of het beste dat gevonden werd. Maak het opnieuw met `node tools/overzicht.js`.
 - Exacte solver: `python3 tools/exact.py <spelers> <velden> <rondes> [gelijk|x] [seconden]` (OR-Tools CP-SAT) vindt een perfect schema of bewijst dat er geen bestaat. De bewijzen staan in `tools/bewijzen.json`; `node tools/bewaar.js <json>` zet een gevonden schema in `schemas/`.
+- Controle: `node tools/audit.js 7` kijkt elk schema tot 7 rondes na tegen de wiskundige ondergrens (herhaalde tegenstanders, hoe vaak hetzelfde paar tegenover elkaar staat, twee keer na elkaar rusten, eerlijke rust). `python3 tools/exact_min.py` zoekt het bewezen minimum; de resultaten staan in `tools/minima.json`.
+- Volgorde van belang bij het zoeken: nooit een herhaalde partner; daarna zo weinig mogelijk herhaalde tegenstanders en zo weinig mogelijk twee keer na elkaar rusten (één keer dubbel rusten telt als 2 herhaalde tegenstanders); daarna zoveel mogelijk verschillende mensen ontmoeten.
 - Buiten dat bereik (meer dan 20 spelers of meer dan 12 rondes), of als je `index.html` lokaal opent zonder webserver, rekent de site het schema nog zelf uit. Dat duurt enkele seconden.
 
 ## Meerdere tornooien
@@ -52,6 +54,10 @@ node tests/logic.test.js
 ```
 
 Controleert de zoeker op 680 combinaties van spelers, velden en rondes, en controleert elk bestand in `schemas/`: geldig, passend bij zijn instelling en met een juiste kop.
+
+## Nuttige links
+
+Het tabblad *Nuttige links* verwijst naar Tennis en Padel Vlaanderen (spelregels, club, speler of tornooi zoeken), naar de onafhankelijke statistieksites Padelstats en PadelTrack, en naar MKict.
 
 ## Uitleg en suggesties
 
