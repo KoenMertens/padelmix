@@ -703,14 +703,15 @@ function render() {
   $('app').innerHTML = introIf(tab === 'spelers') + ({ spelers: viewSpelers, loting: viewLoting, rondes: viewRondes, stand: viewStand, blad: viewBlad, links: viewLinks, instel: viewInstel })[tab]();
 }
 /* Bezoekersteller: lokaal, zonder externe dienst. Telt hoe vaak de site op dit toestel (in deze browser) geopend werd;
-   één keer per browsersessie, dus herladen of van tornooi wisselen telt niet opnieuw. */
+   één keer per browsersessie, dus herladen of van tornooi wisselen telt niet opnieuw. Alleen zichtbaar met ?teller in het adres. */
 function teller() {
   let n = 0;
   try {
     n = Math.max(0, parseInt(localStorage.getItem('padelmix-bezoeken'), 10) || 0);
     if (sessionStorage.getItem('padelmix-geteld') !== '1') { n++; localStorage.setItem('padelmix-bezoeken', n); sessionStorage.setItem('padelmix-geteld', '1'); }
   } catch (e) { return; }
-  if (!n) return;
+  let show = false; try { show = new URLSearchParams(location.search).has('teller'); } catch (e) {}
+  if (!n || !show) return;                 // niet zichtbaar voor bezoekers: alleen met ?teller in het adres
   const el = $('teller'); el.textContent = `· ${n.toLocaleString('nl-BE')} ${n === 1 ? 'bezoek' : 'bezoeken'} op dit toestel`; el.title = 'Lokale teller: telt alleen de bezoeken in deze browser op dit toestel.'; el.hidden = false;
 }
 if (typeof document !== 'undefined') { render(); teller(); }

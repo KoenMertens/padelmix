@@ -65,7 +65,7 @@ Nieuwe bezoekers krijgen bovenaan een korte uitleg in 3 stappen (te verbergen, e
 
 ## Bezoekersteller
 
-In de voettekst staat een lokale teller: hoe vaak de site op dit toestel (in deze browser) geopend werd, één keer per browsersessie. Er komt geen externe dienst aan te pas, dus het is geen totaal over alle bezoekers.
+De site houdt een lokale teller bij: hoe vaak ze op dit toestel (in deze browser) geopend werd, één keer per browsersessie. Bezoekers zien hem niet; hij verschijnt alleen in de voettekst als je `?teller` aan het adres toevoegt (bv. `index.html?teller`). Er komt geen externe dienst aan te pas, dus het is geen totaal over alle bezoekers.
 
 ## Maker
 
