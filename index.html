@@ -130,7 +130,7 @@ const PD = (() => {
   // Eén poging: wisselt spelers binnen een ronde, en wisselt ook wie wanneer rust (telkens twee spelers die
   // in twee rondes van plaats ruilen, zodat ieders aantal matchen gelijk blijft), tot er geen of zo weinig
   // mogelijk herhalingen zijn. wMeet > 0 zoekt daarna ook naar zoveel mogelijk verschillende ontmoetingen.
-  const W_REST = 0.3;                      // twee rondes na elkaar rusten liever niet
+  const W_REST = 3;                        // twee rondes na elkaar rusten: zwaarder dan een herhaling
   function anneal(n, rp, rnd, iters, wMeet = 0) {
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const R = rp.map(r => shuffle(r.play.slice())), Q = rp.map(r => r.rest.slice()), NR = R.length;
