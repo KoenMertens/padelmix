@@ -53,6 +53,10 @@ node tests/logic.test.js
 
 Controleert de zoeker op 680 combinaties van spelers, velden en rondes, en controleert elk bestand in `schemas/`: geldig, passend bij zijn instelling en met een juiste kop.
 
+## Uitleg en suggesties
+
+Nieuwe bezoekers krijgen bovenaan een korte uitleg in 3 stappen (te verbergen, en altijd terug te vinden via de knop `?`). Suggesties, andere spelregels of betere schema's zijn welkom op info@mkict.be; dat adres staat ook in de uitleg en in de voettekst.
+
 ## Maker
 
 Gemaakt door [MKict](https://mkict.be). Het logo staat bovenaan (`mkict-logo-wit.png`) en onderaan elke pagina en op de afdrukken (`mkict-logo.png`).
