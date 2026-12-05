@@ -534,7 +534,9 @@ function viewStand() {
   if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting.</p></div>`;
   const rows = standings(); let pos = 0;
   const same = (a, b) => a && b && (a.played > 0) === (b.played > 0) && !cmpKey(a.key, b.key);
-  return `<div class="card"><h2>Stand</h2><p class="small muted"><b>${rankRule().label}.</b> ${rankRule().text} <span class="noprint">Aanpassen kan op de pagina Spelers.</span></p>
+  return `<div class="card"><h2>Stand</h2><div class="row noprint" style="margin-bottom:6px"><label>Wie wint het tornooi? <select onchange="S.rank=this.value;save();render()">${Object.entries(RANKS).map(([k, r]) => `<option value="${k}" ${rankRule() === r ? 'selected' : ''}>${r.label}</option>`).join('')}</select></label>
+    <span class="small muted">Wisselen kan altijd, ook met gespeelde matchen: de stand rekent meteen om, de scores blijven staan.</span></div>
+  <p class="small muted"><b>${rankRule().label}.</b> ${rankRule().text}</p>
   <div style="overflow-x:auto"><table><tr><th class="num">#</th><th>Speler</th><th class="num">Gespeeld</th><th class="num">Gewonnen</th><th class="num">Gelijk</th><th class="num">Verloren</th><th class="num">Voor</th><th class="num">Tegen</th><th class="num">Saldo</th><th class="num">Gem. games</th></tr>
   ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; return `<tr><td class="num">${pos}</td><td>${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td><td class="num">${s.played ? avg(s).toFixed(2).replace('.', ',') : '–'}</td></tr>`; }).join('')}
   </table></div><div class="row noprint" style="margin-top:10px"><button onclick="window.print()">🖨 Afdrukken</button></div></div>`;
