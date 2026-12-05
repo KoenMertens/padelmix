@@ -63,6 +63,10 @@ Het tabblad *Nuttige links* verwijst bovenaan naar MKict, dan naar clubs (Bonair
 
 Nieuwe bezoekers krijgen bovenaan een korte uitleg in 3 stappen (te verbergen, en altijd terug te vinden via de knop `?`). Suggesties, andere spelregels of betere schema's zijn welkom op info@mkict.be; dat adres staat ook in de uitleg en in de voettekst.
 
+## Bezoekersteller
+
+In de voettekst staat een lokale teller: hoe vaak de site op dit toestel (in deze browser) geopend werd, één keer per browsersessie. Er komt geen externe dienst aan te pas, dus het is geen totaal over alle bezoekers.
+
 ## Maker
 
 Gemaakt door [MKict](https://mkict.be). Het logo staat bovenaan (`mkict-logo-wit.png`) en onderaan elke pagina en op de afdrukken (`mkict-logo.png`).
