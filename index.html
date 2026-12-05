@@ -55,6 +55,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .court .w{font-weight:700}
 .court input{width:48px;text-align:center;padding:4px}
 .rest{padding-top:8px;font-size:14px}
+.pn{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;background:#e3efe9;color:#24574a;font-size:12px;font-weight:700;text-align:center}
 .help-btn{margin-left:auto;width:30px;height:30px;padding:0;border-radius:50%;background:transparent;color:#c5dcd3;border:1px solid #3a6b5d;font-weight:700}
 .help-btn:hover{color:#fff;border-color:#fff}
 .intro{border-color:var(--accent);background:#f4fbf8}
@@ -83,6 +84,9 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .sheet .sched .rst{white-space:normal}
 .sheet .box{display:inline-block;width:46px;height:20px;border:1px solid #777;border-radius:3px;margin-left:8px;vertical-align:middle}
 .sheet-foot{color:var(--muted);margin-top:4px}
+.sheet.big{font-size:21px}.sheet.big .sheet-title{font-size:34px}.sheet.big .sheet-head img{height:80px}
+.sheet.big .names td{padding:9px 6px;font-size:24px}.sheet.big .sched th,.sheet.big .sched td{padding:12px 10px;font-size:21px}
+.sheet.big .box{width:64px;height:30px}
 .credit{max-width:1200px;margin:0 auto;padding:4px 16px 18px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
 .credit a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 .credit a:hover{color:var(--ink)}
@@ -91,7 +95,8 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
   header nav,.noprint,.maker-logo,.tsw,.help-btn{display:none!important}
   header{background:none;color:#000;padding:0 0 6px} .credit img{height:24px}
   body.blad header,body.blad .credit{display:none!important} body.blad main{padding:0;max-width:none} .sheet{border:0;padding:0;max-width:none}
-  .sheet .sched th,.sheet .sched td{padding:5px 6px;font-size:13px} .sheet .box{width:38px}
+  .sheet:not(.big) .sched th,.sheet:not(.big) .sched td{padding:5px 6px;font-size:13px} .sheet:not(.big) .box{width:38px}
+  .sheet.big .sched{break-before:page} @page{margin:10mm}
   body{background:#fff} .card{break-inside:avoid;border-color:#999} .court input{border:1px solid #999}
   .grid{grid-template-columns:1fr 1fr}
 }
@@ -333,7 +338,7 @@ const TS = (() => {
 /* =========================================================================
    Opslag en schermen
    ========================================================================= */
-const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: false, blad: null, draw: null });
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: false, blad: null, bladBig: false, draw: null });
 let S = fresh(), tab = 'spelers', busy = false, msg = '', tErr = '';
 // Welk tornooi? ?t=naam in het adres. Zonder naam (of met een naam die hier nog niet bestaat) komt eerst het keuzescherm.
 const T_ASKED = (() => { try { return TS.clean(new URLSearchParams(location.search).get('t')); } catch (e) { return ''; } })();
@@ -352,6 +357,8 @@ const $ = id => document.getElementById(id);
 const cleanName = t => String(t || '').replace(/\s+/g, ' ').trim();
 const nameKey = t => cleanName(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const pname = id => S.players.find(p => p.id === id)?.name || '(verwijderd)';
+// Bij een loting op nummers (van het afdrukblad) staat het nummer van het blad voor de naam.
+const pnum = id => S.draw?.nrs ? `<span class="pn">${S.draw.ids.indexOf(id) + 1}</span> ` : '';
 const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => m.s1 != null || m.s2 != null));
 const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
 
@@ -483,7 +490,7 @@ function setScore(r, m, side, v) {
 }
 const winner = m => m.s1 == null || m.s2 == null || m.s1 === m.s2 ? 0 : m.s1 > m.s2 ? 1 : 2;
 function courtHtml(r, i) {
-  const m = S.draw.rounds[r].matches[i], w = winner(m), team = (t, k) => `<span class="${w === k ? 'w' : ''}">${esc(pname(t[0]))} + ${esc(pname(t[1]))}</span>`;
+  const m = S.draw.rounds[r].matches[i], w = winner(m), team = (t, k) => `<span class="${w === k ? 'w' : ''}">${pnum(t[0])}${esc(pname(t[0]))} + ${pnum(t[1])}${esc(pname(t[1]))}</span>`;
   return `<div class="court" id="m-${r}-${i}"><span class="cno">Veld ${i + 1}</span>
     <span class="teams">${team(m.t1, 1)}<br><span class="vs">tegen</span> ${team(m.t2, 2)}</span>
     <input type="number" min="0" inputmode="numeric" value="${m.s1 ?? ''}" aria-label="Score team 1" onchange="setScore(${r},${i},'s1',this.value)">
@@ -497,7 +504,7 @@ function viewRondes() {
   <div class="row noprint" style="margin-bottom:12px"><button onclick="window.print()">🖨 Afdrukken</button><span class="small muted">Vul per match de score in (bv. games 6 – 4). De stand wordt automatisch berekend.</span></div>
   <div class="grid">${d.rounds.map((r, ri) => `<div class="card"><h2>Ronde ${ri + 1}</h2>
     ${r.matches.map((m, i) => courtHtml(ri, i)).join('')}
-    ${r.rest.length ? `<div class="rest"><b>Rust:</b> ${r.rest.map(id => esc(pname(id))).join(', ')}</div>` : ''}</div>`).join('')}</div>`;
+    ${r.rest.length ? `<div class="rest"><b>Rust:</b> ${r.rest.map(id => pnum(id) + esc(pname(id))).join(', ')}</div>` : ''}</div>`).join('')}</div>`;
 }
 
 // Wie wint het tornooi? Elke regel: uitleg + sorteersleutels (kleiner = beter).
@@ -557,6 +564,18 @@ function bladLoad(cfg, key) {
   if (!file) return compute();
   fetch('schemas/' + file).then(r => r.ok ? r.text() : Promise.reject()).then(t => { const r = PD.load(t, cfg.n, cfg.courts, cfg.rounds, cfg.equal); if (!r) throw 0; done(r); }).catch(compute);
 }
+// Neemt het schema van het blad over als loting van dit tornooi: de nummers blijven gelijk aan het blad.
+function bladUse() {
+  const cfg = bladCfg(), r = bladS; if (!r) return;
+  if (hasScores() && !confirm('Er zijn al uitslagen ingegeven. Die worden gewist. Doorgaan?')) return;
+  if (S.players.length && S.players.length !== cfg.n && !confirm(`Dit tornooi heeft ${S.players.length} spelers en het blad ${cfg.n}. De spelerslijst vervangen door nummers 1 tot ${cfg.n}?`)) return;
+  if (S.players.length !== cfg.n) { S.players = Array.from({ length: cfg.n }, (_, i) => ({ id: i + 1, name: 'Speler ' + (i + 1) })); S.nextId = cfg.n + 1; }
+  Object.assign(S, { courts: cfg.courts, rounds: cfg.rounds, equal: cfg.equal, fixed: true });
+  const order = S.players.map(p => p.id);
+  S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, pre: true, nrs: true, at: Date.now(),
+    rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: x.matches.map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
+  save(); go('rondes');
+}
 function viewBlad() {
   const cfg = bladCfg(), key = JSON.stringify(cfg), pl = PD.plan(cfg.n, cfg.courts, cfg.rounds, cfg.equal), pe = PD.plan(cfg.n, cfg.courts, cfg.rounds, true);
   if (key !== bladKey) bladLoad(cfg, key);
@@ -567,14 +586,17 @@ function viewBlad() {
       <label>Velden <input type="number" min="1" max="12" value="${cfg.courts}" onchange="setBlad('courts',this.value)"></label>
       <label>Rondes <input type="number" min="1" max="30" value="${cfg.rounds}" onchange="setBlad('rounds',this.value)"></label>
       <label><input type="checkbox" ${cfg.equal && pe.canEqual ? 'checked' : ''} ${pe.canEqual ? '' : 'disabled'} onchange="setBlad('equal',this.checked)"> Iedereen evenveel matchen</label>
+      <label title="Grotere letters en de namenlijst op een apart blad, om op te hangen"><input type="checkbox" ${S.bladBig ? 'checked' : ''} onchange="S.bladBig=this.checked;save();render()"> Groot (om op te hangen)</label>
       <button class="primary" onclick="window.print()" ${bladS ? '' : 'disabled'}>🖨 Afdrukken</button>
     </div>
-    <p class="small muted" style="margin-bottom:0">Wil je achteraf de uitslagen in de site ingeven? Zet dan de namen in de volgorde van het blad bij Spelers en vink bij Loting "Niet loten" aan.</p></div>`;
+    <div class="row" style="margin-top:10px"><button onclick="bladUse()" ${bladS ? '' : 'disabled'}>Dit schema in de site gebruiken</button>
+      <span class="small muted">Zet deze loting klaar bij Rondes, met dezelfde nummers als op het blad. De namen vul je daarna (of nooit) in bij Spelers: speler 1 op de lijst is nummer 1 op het blad.</span></div>
+    ${msg ? `<p class="small" style="color:var(--bad);margin-bottom:0">${esc(msg)}</p>` : ''}</div>`;
   if (!bladS) return form + `<div class="notice">Schema laden…</div>`;
   const r = bladS, perfect = !r.partnerRep && !r.oppRep, maxC = Math.max(...r.rounds.map(x => x.matches.length)), anyRest = r.rounds.some(x => x.rest.length);
   const half = Math.ceil(cfg.n / 2), nameRow = i => i <= cfg.n ? `<td class="nr">${i}</td><td class="line"></td>` : '<td></td><td></td>';
   const mn = Math.min(...r.played), mx = Math.max(...r.played);
-  return form + `<div class="sheet">
+  return form + `<div class="sheet${S.bladBig ? ' big' : ''}">
     <div class="sheet-head"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><div><div class="sheet-title">${esc(S.title || 'Padeltornooi')}</div>
       <div class="small">${cfg.n} spelers · ${pl.m} ${pl.m === 1 ? 'veld' : 'velden'} · ${cfg.rounds} ${cfg.rounds === 1 ? 'ronde' : 'rondes'} · iedereen speelt ${mn === mx ? mn : mn + ' of ' + mx} matchen</div></div></div>
     <table class="names">${Array.from({ length: half }, (_, i) => `<tr>${nameRow(i + 1)}${nameRow(i + 1 + half)}</tr>`).join('')}</table>

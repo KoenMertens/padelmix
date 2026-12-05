@@ -13,7 +13,7 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 
 ## Afdrukblad
 
-Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Wil je achteraf de uitslagen ingeven, zet dan de namen in de volgorde van het blad bij Spelers en vink bij Loting *Niet loten* aan.
+Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Met *Groot* krijg je grotere letters en de namenlijst op een apart blad, om op te hangen. Met *Dit schema in de site gebruiken* staat dezelfde loting klaar bij Rondes, met het nummer van het blad voor elke naam: zo werk je op papier en geef je achteraf de scores in. De namen vul je in bij Spelers wanneer je wil (speler 1 op de lijst is nummer 1 op het blad); dat verandert de loting niet.
 
 ## De loting
 
