@@ -50,6 +50,12 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .plist input{flex:1;min-width:0;border-color:transparent;padding:3px 6px}
 .plist input:hover,.plist input:focus{border-color:var(--line)}
 .plist .nr{width:22px;text-align:right;color:var(--muted);font-size:13px}
+.plist .grip{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);background:none;border:0;padding:4px 2px;font-size:16px;line-height:1}
+.plist .grip:hover,.plist .grip:focus{color:inherit}
+.plist li.dragging{opacity:.5}
+.plist li.dropb{box-shadow:0 -3px 0 var(--accent,#1a73e8)}
+.plist li.dropa{box-shadow:0 3px 0 var(--accent,#1a73e8)}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
 .court{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
 .court .cno{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;width:52px;flex:none}
 .court .teams{flex:1;min-width:0}
@@ -379,6 +385,36 @@ function addNames(list) {
 function addOne() { const el = $('newName'); const r = addNames([el.value]); msg = r.dup ? 'Die naam staat al in de lijst.' : ''; render(); $('newName')?.focus(); }
 function addPaste() { const r = addNames($('paste').value.split(/[\n;,\t]+/)); msg = `${r.added} speler(s) toegevoegd${r.dup ? `, ${r.dup} dubbel overgeslagen` : ''}.`; render(); }
 function rename(id, v) { const p = S.players.find(p => p.id === id); v = cleanName(v); if (p && v) { p.name = v; save(); } }
+// Volgorde van de spelerslijst wijzigen door te slepen aan de greep (muis én touch via pointer events), of met de pijltjes.
+function setOrder(ids) { const by = new Map(S.players.map(p => [p.id, p])); const np = ids.map(id => by.get(id)).filter(Boolean); if (np.length === S.players.length) { S.players = np; save(); } render(); }
+function dragStart(e) {
+  if (e.button > 0) return;
+  const grip = e.currentTarget, li = grip.closest('li'), ul = li.parentNode, from = +li.dataset.id;
+  e.preventDefault(); try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+  li.classList.add('dragging'); document.body.classList.add('dragging');
+  let tgt = null, after = false;
+  const mark = () => ul.querySelectorAll('li').forEach(x => { x.classList.toggle('dropb', x === tgt && !after); x.classList.toggle('dropa', x === tgt && after); });
+  const move = ev => {   // de lijst blijft staan tijdens het slepen; een lijn toont waar de speler terechtkomt
+    const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.plist li');
+    if (el && el.parentNode === ul) { const r = el.getBoundingClientRect(); tgt = el === li ? null : el; after = ev.clientY > r.top + r.height / 2; mark(); }
+  };
+  const end = ev => {
+    ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => grip.removeEventListener(t, [move, end, end][i]));
+    li.classList.remove('dragging'); document.body.classList.remove('dragging');
+    const t = ev.type === 'pointerup' && tgt ? +tgt.dataset.id : null; tgt = null; mark();
+    if (t === null) return;
+    const ids = S.players.map(p => p.id).filter(id => id !== from);
+    ids.splice(ids.indexOf(t) + (after ? 1 : 0), 0, from); setOrder(ids);
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+}
+function dragKey(e, id) {
+  const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (!d) return;
+  e.preventDefault(); const ids = S.players.map(p => p.id), i = ids.indexOf(id), j = i + d;
+  if (j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]]; setOrder(ids);
+  document.querySelector(`.plist li[data-id="${id}"] .grip`)?.focus();
+}
 function removePlayer(id) { S.players = S.players.filter(p => p.id !== id); save(); render(); }
 function clearPlayers() { if (confirm('Alle spelers en de loting wissen?')) { S.players = []; S.draw = null; save(); render(); } }
 
@@ -407,8 +443,8 @@ function viewSpelers() {
       <button class="primary" onclick="addOne()">Toevoegen</button>
       ${S.players.length ? `<button class="danger" onclick="clearPlayers()" style="margin-left:auto">Alles wissen</button>` : ''}
     </div>
-    ${S.players.length ? `<ul class="plist">${S.players.map((p, i) => `<li><span class="nr">${i + 1}</span><input value="${esc(p.name)}" onchange="rename(${p.id},this.value)" aria-label="Naam speler ${i + 1}"><button class="sm danger noprint" title="Verwijderen" onclick="removePlayer(${p.id})">✕</button></li>`).join('')}</ul>
-      <p class="small muted">Een naam aanpassen (bv. een vervanger) kan altijd, ook na de loting. Een speler toevoegen of verwijderen vraagt een nieuwe loting.</p>`
+    ${S.players.length ? `<ul class="plist">${S.players.map((p, i) => `<li data-id="${p.id}"><button class="grip noprint" title="Versleep om de volgorde te wijzigen (of pijltjes ↑ ↓)" aria-label="Speler ${i + 1} verplaatsen" onpointerdown="dragStart(event)" onkeydown="dragKey(event,${p.id})">⠿</button><span class="nr">${i + 1}</span><input value="${esc(p.name)}" onchange="rename(${p.id},this.value)" aria-label="Naam speler ${i + 1}"><button class="sm danger noprint" title="Verwijderen" onclick="removePlayer(${p.id})">✕</button></li>`).join('')}</ul>
+      <p class="small muted">Sleep aan ⠿ om de volgorde te wijzigen. Een naam aanpassen (bv. een vervanger) kan altijd, ook na de loting. Een speler toevoegen of verwijderen vraagt een nieuwe loting.</p>`
       : `<p class="muted">Nog geen spelers. Typ een naam en druk op Enter, of plak hieronder een hele lijst.</p>`}
   </div>
   <div class="grid noprint">
