@@ -518,7 +518,15 @@ const RANKS = {
   winst: { label: 'Meest gewonnen matchen', text: 'Wie het meest matchen wint. Bij gelijk aantal: het beste gemiddelde saldo per match (games voor min tegen), dan het gemiddeld aantal gewonnen games per match.', key: s => [-s.won, -sal(s), -avg(s)] },
   games: { label: 'Meeste gewonnen games (gemiddeld)', text: 'Wie gemiddeld het meest games per match wint. Bij gelijk gemiddelde: het beste saldo per match.', key: s => [-avg(s), -sal(s)] },
   saldo: { label: 'Beste gemiddelde gamesaldo', text: 'Wie gemiddeld per match het beste saldo heeft (games voor min tegen). Bij gelijk saldo: het meest gewonnen games per match.', key: s => [-sal(s), -avg(s)] },
+  bert: { label: 'Systeem Bert', text: 'De spelers met het minst verloren matchen en zij die er net één meer verloren, vormen samen de kopgroep. Daarin wint het beste gemiddelde gamesaldo per match (bij gelijk saldo: het meest gewonnen games per match). Daaronder hetzelfde met de rest: de volgende groep begint bij het laagste aantal verloren matchen dat overblijft, plus wie er één meer verloor.', key: (s, all) => [bertGroup(s, all), -sal(s), -avg(s)] },
 };
+// Systeem Bert: groepen van L en L+1 verloren matchen, L telkens het laagste aantal dat nog overblijft.
+function bertGroup(s, all) {
+  const losses = [...new Set(all.filter(x => x.played).map(x => x.lost))].sort((a, b) => a - b);
+  let g = 0, start = null;
+  for (const l of losses) { if (start === null || l > start + 1) { g++; start = l; } if (l === s.lost) return g; }
+  return g + 1;
+}
 const rankRule = () => RANKS[S.rank] || RANKS.verlies;
 const cmpKey = (a, b) => { for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-9) return a[i] - b[i]; return 0; };
 function rankPicker() {
@@ -537,8 +545,8 @@ function standings() {
       s.played++; s.gf += f; s.ga += a; if (!w) s.draw++; else if (w === k) s.won++; else s.lost++;
     }));
   }));
-  const key = rankRule().key;
-  return [...st.values()].map(s => ({ ...s, key: key(s) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
+  const key = rankRule().key, all = [...st.values()];
+  return all.map(s => ({ ...s, key: key(s, all) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
 }
 function viewStand() {
   if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting.</p></div>`;
