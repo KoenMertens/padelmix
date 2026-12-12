@@ -9,7 +9,7 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 3. **Loting**: kies het aantal velden (standaard 4) en het aantal rondes, en klik op *Loting maken*.
    Met *Niet loten* volgen de nummers de spelerslijst in plaats van te loten.
 4. **Rondes**: per ronde zie je wie met wie op welk veld speelt en wie rust. Vul de scores in.
-5. **Stand**: individueel klassement. Op de startpagina kies je wie het tornooi wint: standaard wie het minst matchen verliest (bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match). Andere keuzes: meest gewonnen matchen, meeste gewonnen games of beste gemiddelde gamesaldo. Games en saldo tellen als gemiddelde per match.
+5. **Stand**: individueel klassement. Op de startpagina kies je wie het tornooi wint: standaard wie het minst matchen verliest (bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match). Andere keuzes: meest gewonnen matchen, meeste gewonnen games, beste gemiddelde gamesaldo of *Systeem Bert*. Bij Systeem Bert vormen de spelers met het minst verloren matchen (L) samen met wie er L+1 verloor de kopgroep, gerangschikt op beste gemiddelde gamesaldo per match; daaronder volgt op dezelfde manier de rest (volgende groep vanaf het laagste overgebleven aantal verliezen). Games en saldo tellen als gemiddelde per match.
 
 ## Afdrukblad
 
