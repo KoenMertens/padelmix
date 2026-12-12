@@ -347,7 +347,7 @@ const TS = (() => {
 /* =========================================================================
    Opslag en schermen
    ========================================================================= */
-const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: false, blad: null, bladBig: false, draw: null });
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: true, blad: null, bladBig: false, draw: null });
 let S = fresh(), tab = 'spelers', busy = false, msg = '', tErr = '';
 // Welk tornooi? ?t=naam in het adres. Zonder naam (of met een naam die hier nog niet bestaat) komt eerst het keuzescherm.
 const T_ASKED = (() => { try { return TS.clean(new URLSearchParams(location.search).get('t')); } catch (e) { return ''; } })();
