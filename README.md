@@ -7,13 +7,13 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 1. Open `index.html` (dubbelklikken volstaat) of zet de repo op GitHub Pages.
 2. **Spelers**: typ namen of plak een hele lijst.
 3. **Loting**: kies het aantal velden (standaard 4) en het aantal rondes, en klik op *Loting maken*.
-   Standaard staat *Niet loten* aan: de nummers volgen de spelerslijst (speler 1 op de lijst is nummer 1). Vink het uit om te loten wie welk nummer krijgt.
+   Het schema ligt vast: het nummer van een speler is zijn plaats op de spelerslijst (speler 1 op de lijst is nummer 1), net als op het afdrukblad. Met *Namen door elkaar* wordt de spelerslijst geschud, zodat iedereen een ander nummer krijgt; het schema zelf verandert niet. Nog geen namen? Op Loting maak je *Speler 1 tot N* aan en vul je de namen later in.
 4. **Rondes**: per ronde zie je wie met wie op welk veld speelt en wie rust. Vul de scores in.
 5. **Stand**: individueel klassement. Op de startpagina kies je wie het tornooi wint: standaard wie het minst matchen verliest (bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match). Andere keuzes: meest gewonnen matchen, meeste gewonnen games, beste gemiddelde gamesaldo of *Systeem Bert*. Bij Systeem Bert vormen de spelers met het minst verloren matchen (L) samen met wie er L+1 verloor de kopgroep, gerangschikt op het hoogste gemiddeld aantal gewonnen games per match (bij gelijk: beste gemiddelde gamesaldo); daaronder volgt op dezelfde manier de rest (volgende groep vanaf het laagste overgebleven aantal verliezen). Games en saldo tellen als gemiddelde per match.
 
 ## Afdrukblad
 
-Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Met *Groot* krijg je grotere letters en de namenlijst op een apart blad, om op te hangen. Met *Dit schema in de site gebruiken* staat dezelfde loting klaar bij Rondes, met het nummer van het blad voor elke naam: zo werk je op papier en geef je achteraf de scores in. De namen vul je in bij Spelers wanneer je wil (speler 1 op de lijst is nummer 1 op het blad); dat verandert de loting niet.
+Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Met *Groot* krijg je grotere letters en de namenlijst op een apart blad, om op te hangen. Het blad volgt de instellingen van de loting en toont hetzelfde schema als de site, met dezelfde nummers: zo werk je op papier en geef je achteraf de scores in. De namen vul je in bij Spelers wanneer je wil (speler 1 op de lijst is nummer 1 op het blad).
 
 ## De loting
 
@@ -24,7 +24,7 @@ Regel: nooit twee keer dezelfde partner en nooit twee keer dezelfde tegenstander
 
 ### Vooraf berekende schema's
 
-De site rekent niets uit: voor 4 tot 20 spelers, 1 tot 5 velden en 1 tot 12 rondes staat het beste gevonden schema klaar als tekstbestand in `schemas/`. De site leest het bestand in en loot alleen nog welke speler welk nummer krijgt, zodat elke loting anders is.
+De site rekent niets uit: voor 4 tot 20 spelers, 1 tot 5 velden en 1 tot 12 rondes staat het beste gevonden schema klaar als tekstbestand in `schemas/`. De site leest het bestand in; het nummer van een speler is zijn plaats op de spelerslijst.
 
 - Bestandsnaam: `spelers-velden-rondes.txt`, met `-gelijk` als de laatste ronde ingekort is zodat iedereen evenveel speelt. Voorbeeld: `20-4-9-gelijk.txt`.
 - Inhoud: bovenaan enkele `#`-lijnen met uitleg, daarna één lijn per ronde, bv. `Ronde 1: 17+11 v 7+14 | 15+19 v 3+1 | rust 6 12`. Je kan een bestand met de hand aanpassen; de site controleert het bij het inlezen.
