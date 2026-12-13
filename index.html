@@ -370,6 +370,22 @@ const pname = id => S.players.find(p => p.id === id)?.name || '(verwijderd)';
 const pnum = id => S.draw?.nrs ? `<span class="pn">${S.draw.ids.indexOf(id) + 1}</span> ` : '';
 const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => m.s1 != null || m.s2 != null));
 const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
+// Een loting zonder loten (of van het afdrukblad) volgt de spelerslijst: plaats i op de lijst = nummer i+1 in het schema.
+// Oudere lotingen bewaarden dat niet; die volgen de lijst als ze op nummers zijn of als "Niet loten" aan staat.
+const drawFollowsList = () => !!S.draw && (S.draw.fixed ?? (!!S.draw.nrs || !!S.fixed));
+// De volgorde van de lijst is gewijzigd (bv. versleept) maar de loting staat nog op de oude volgorde.
+const drawOrderOff = () => drawFollowsList() && !drawStale() && S.draw.ids.some((id, i) => id !== S.players[i].id);
+// Zet de loting op de huidige volgorde: wie nu op plaats i staat, krijgt de matchen en rustbeurten van nummer i+1.
+function alignDraw() {
+  const d = S.draw, to = new Map(d.ids.map((id, i) => [id, S.players[i].id])), f = id => to.get(id) ?? id;
+  d.rounds.forEach(r => { r.rest = r.rest.map(f); r.matches.forEach(m => { m.t1 = m.t1.map(f); m.t2 = m.t2.map(f); }); });
+  d.ids = S.players.map(p => p.id);
+}
+// Zet de spelerslijst terug in de volgorde van de loting.
+function listToDraw() { const by = new Map(S.players.map(p => [p.id, p])); S.players = S.draw.ids.map(id => by.get(id)); save(); render(); }
+function alignDrawAsk() { if (hasScores() && !confirm('Er zijn al uitslagen ingegeven. Die blijven bij hun nummer staan en gaan dus mee naar de speler die nu op dat nummer staat. Doorgaan?')) return; alignDraw(); save(); render(); }
+const orderNotice = () => drawOrderOff() ? `<div class="notice bad">De volgorde van de spelerslijst is gewijzigd, maar er zijn al uitslagen ingegeven, dus de loting is niet automatisch aangepast.
+  <span class="noprint"><button class="sm" onclick="alignDrawAsk()">Loting laten volgen (uitslagen gaan mee met het nummer)</button> <button class="sm" onclick="listToDraw()">Lijst terugzetten</button></span></div>` : '';
 
 const TABS = [['spelers', 'Spelers'], ['loting', 'Loting'], ['rondes', 'Rondes'], ['stand', 'Stand'], ['blad', 'Afdrukblad'], ['links', 'Nuttige links'], ['instel', 'Instellingen & back-up']];
 function go(t) { tab = t; msg = ''; tErr = ''; render(); }
@@ -386,7 +402,7 @@ function addOne() { const el = $('newName'); const r = addNames([el.value]); msg
 function addPaste() { const r = addNames($('paste').value.split(/[\n;,\t]+/)); msg = `${r.added} speler(s) toegevoegd${r.dup ? `, ${r.dup} dubbel overgeslagen` : ''}.`; render(); }
 function rename(id, v) { const p = S.players.find(p => p.id === id); v = cleanName(v); if (p && v) { p.name = v; save(); } }
 // Volgorde van de spelerslijst wijzigen door te slepen aan de greep (muis én touch via pointer events), of met de pijltjes.
-function setOrder(ids) { const by = new Map(S.players.map(p => [p.id, p])); const np = ids.map(id => by.get(id)).filter(Boolean); if (np.length === S.players.length) { S.players = np; save(); } render(); }
+function setOrder(ids) { const by = new Map(S.players.map(p => [p.id, p])); const np = ids.map(id => by.get(id)).filter(Boolean); if (np.length === S.players.length) { S.players = np; if (drawOrderOff() && !hasScores()) alignDraw(); save(); } render(); }
 function dragStart(e) {
   if (e.button > 0) return;
   const grip = e.currentTarget, li = grip.closest('li'), ul = li.parentNode, from = +li.dataset.id;
@@ -436,7 +452,7 @@ const introHtml = () => `<div class="card intro noprint"><div class="intro-head"
 const introIf = home => helpOpen || (home && !introHidden) ? introHtml() : '';
 
 function viewSpelers() {
-  return `${msg ? `<div class="notice ok">${esc(msg)}</div>` : ''}
+  return `${msg ? `<div class="notice ok">${esc(msg)}</div>` : ''}${orderNotice()}
   <div class="card"><h2>Spelers (${S.players.length})</h2>
     <div class="row noprint" style="margin-bottom:10px">
       <input id="newName" placeholder="Naam" onkeydown="if(event.key==='Enter')addOne()" autofocus>
@@ -477,7 +493,7 @@ function viewLoting() {
   if (busy) res = `<div class="notice">Bezig met loten…</div>`;
   else if (d) {
     const perfect = !d.partnerRep && !d.oppRep;
-    res = `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}
+    res = `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}${orderNotice()}
       <div class="notice ${perfect ? 'ok' : ''}">${perfect ? '✔ Perfecte loting: niemand speelt twee keer met dezelfde partner en niemand speelt twee keer tegen dezelfde tegenstander.'
         : `Loting gemaakt met ${d.partnerRep} herhaalde partner(s) en ${d.oppRep} herhaalde tegenstander(s). ${d.pre ? 'Dat is het beste schema dat vooraf berekend werd voor deze instelling.' : d.partnerRep + d.oppRep <= 6 ? 'Probeer "Opnieuw loten" voor een nieuwe poging.' : ''}`}
         <span class="noprint"> <button class="sm" onclick="go('rondes')">Bekijk de rondes →</button></span></div>
@@ -504,7 +520,7 @@ function makeDraw() {
   const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const finish = (r, pre) => {
     const order = S.fixed ? S.players.map(p => p.id) : shuffled(S.players.map(p => p.id));   // wie welk nummer in het schema krijgt, wordt geloot (of volgt de lijst)
-    S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, pre, at: Date.now(),
+    S.draw = { ids: order.slice(), fixed: !!S.fixed, partnerRep: r.partnerRep, oppRep: r.oppRep, pre, at: Date.now(),
       rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: (S.fixed ? x.matches : shuffled(x.matches)).map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
     save(); busy = false; render();
   };
@@ -539,7 +555,7 @@ function courtHtml(r, i) {
 function viewRondes() {
   const d = S.draw;
   if (!d) return `<div class="card"><p class="muted">Nog geen loting. Ga naar <a href="#" onclick="go('loting');return false">Loting</a>.</p></div>`;
-  return `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}
+  return `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}${orderNotice()}
   <div class="row noprint" style="margin-bottom:12px"><button onclick="window.print()">🖨 Afdrukken</button><span class="small muted">Vul per match de score in (bv. games 6 – 4). De stand wordt automatisch berekend.</span></div>
   <div class="grid">${d.rounds.map((r, ri) => `<div class="card"><h2>Ronde ${ri + 1}</h2>
     ${r.matches.map((m, i) => courtHtml(ri, i)).join('')}
@@ -619,7 +635,7 @@ function bladUse() {
   if (S.players.length !== cfg.n) { S.players = Array.from({ length: cfg.n }, (_, i) => ({ id: i + 1, name: 'Speler ' + (i + 1) })); S.nextId = cfg.n + 1; }
   Object.assign(S, { courts: cfg.courts, rounds: cfg.rounds, equal: cfg.equal, fixed: true });
   const order = S.players.map(p => p.id);
-  S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, pre: true, nrs: true, at: Date.now(),
+  S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, pre: true, nrs: true, fixed: true, at: Date.now(),
     rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: x.matches.map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
   save(); go('rondes');
 }
@@ -748,6 +764,8 @@ function render() {
 }
 // Opruimen: de vroegere lokale bezoekersteller is verwijderd; wis wat die in de browser bewaarde.
 try { localStorage.removeItem('padelmix-bezoeken'); sessionStorage.removeItem('padelmix-geteld'); } catch (e) {}
+// Een tornooi waarvan de lijst al versleept werd vóór deze correctie: zonder uitslagen meteen de loting laten volgen.
+if (TID && drawOrderOff() && !hasScores()) { alignDraw(); save(); }
 if (typeof document !== 'undefined') render();
 </script>
 </body>
