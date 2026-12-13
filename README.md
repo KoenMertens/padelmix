@@ -19,6 +19,8 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 
 Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Het blad volgt de instellingen van de loting en toont hetzelfde schema als de site, met dezelfde nummers: zo werk je op papier en geef je achteraf de scores in. De namen vul je in bij Spelers wanneer je wil (speler 1 op de lijst is nummer 1 op het blad).
 
+Per match staat het eerste team links, *tegen* in het midden en het tweede team rechts, met het scorevak eronder. Afdrukken kan op **A4, A3, A2, A1 of A0**: op een groter formaat wordt het hele A4-blad in dezelfde verhouding vergroot (om op te hangen). Vanaf 6 velden ligt het blad. Neemt de printer het formaat niet over, kies het dan in het afdrukvenster of bewaar als PDF.
+
 ## De loting
 
 Regel: nooit twee keer dezelfde partner en nooit twee keer dezelfde tegenstander. Een vroegere partner mag later wel tegenstander zijn, maar de schema's zijn zo gezocht dat iedereen zoveel mogelijk verschillende mensen ontmoet.

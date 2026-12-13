@@ -92,10 +92,15 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 .sheet .sched .rn{font-weight:700;text-align:center;width:50px}
 .sheet .sched .rst{white-space:normal}
 .sheet .sched{width:100%;table-layout:fixed}.sheet .sched .rn-h{width:56px}.sheet .sched .rst-h{width:var(--rw,70px)}
-/* Per match: bovenaan wie speelt (nummers in een vaste breedte, alles links uitgelijnd), daaronder een scorevak over de volle breedte. */
+/* Per match: op één lijn het eerste team links, "tegen" in het midden en het tweede team rechts; daaronder een scorevak over de volle breedte.
+   De letters krimpen mee als het vak smal is (veel velden), zodat alles op één lijn blijft. */
 .sheet .sched td.m{vertical-align:top}
 .sheet .mc{display:flex;flex-direction:column;gap:3px;height:100%;font-variant-numeric:tabular-nums}
-.sheet .ml{display:flex;flex-wrap:nowrap;column-gap:5px;white-space:nowrap}.sheet.narrow .ml{flex-wrap:wrap}.sheet .ml .t{display:inline-block;min-width:var(--tw,5ch);font-weight:700}
+.sheet .mc{container-type:inline-size}
+.sheet .ml{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;column-gap:.35em;white-space:nowrap;font-size:min(1em,calc(100cqi / var(--me,10)))}
+/* Op het scherm (bv. gsm) krimpen de letters niet onder leesbaar: de tabel krijgt dan een minimumbreedte en schuift horizontaal. */
+.sheet .sched-wrap{overflow-x:auto}@media screen{.sheet .sched{min-width:var(--smw,0)}}
+.sheet .ml .t{font-weight:700}.sheet .ml .t2{text-align:right}.sheet .ml .vs{text-align:center;font-size:.85em}
 .sheet .box{display:block;flex:1;min-height:22px;border:1px solid #777;border-radius:3px}
 .sheet-foot{color:var(--muted);margin-top:4px}
 .credit{max-width:1200px;margin:0 auto;padding:4px 16px 18px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
@@ -122,7 +127,7 @@ tr.win td.wname{color:var(--ok);font-weight:700}
   body.blad header,body.blad .credit{display:none!important} body.blad main{padding:0;max-width:none} .sheet{border:0;padding:0;max-width:none}
   .sheet .sched th,.sheet .sched td{padding:3px 5px;font-size:13px} .sheet .sched th{font-size:10px;letter-spacing:0} .sheet .sched td{height:var(--rh,14mm)} .sheet .sched tr{break-inside:avoid} .sheet .box{min-height:5.5mm} @page{size:A4;margin:10mm}
   .sheet .names td{padding:2px 6px}
-  body{background:#fff} .card{break-inside:avoid;border-color:#999} .court input{border:1px solid #999}
+  .sheet .sched-wrap{overflow:visible} body{background:#fff} .card{break-inside:avoid;border-color:#999} .court input{border:1px solid #999}
   .grid{grid-template-columns:1fr 1fr}
   .stand th,.stand td{padding:4px 5px;font-size:12px} .stand th{font-size:10px;letter-spacing:0}
 }
@@ -739,7 +744,12 @@ function viewStand() {
 }
 
 /* Afdrukblad: het schema op nummers, zonder namen in te geven. De spelers schrijven hun naam naast een nummer. */
-let bladS = null, bladKey = '', bladBusy = false;
+let bladS = null, bladKey = '', bladBusy = false, bladPaper = 'A4';
+// Papierformaten (staand, in mm). Het blad is ontworpen voor A4; op een groter formaat wordt alles in dezelfde verhouding vergroot (A3 = 1,41 keer, A2 = 2 keer, ...).
+const PAPERS = { A4: [210, 297], A3: [297, 420], A2: [420, 594], A1: [594, 841], A0: [841, 1189] };
+function bladPrint(p) { bladPaper = p; render(); setTimeout(() => window.print(), 50); }
+// Na het afdrukken terug naar A4, zodat Ctrl+P of de andere afdrukknoppen niet ongemerkt op A0 afdrukken.
+addEventListener('afterprint', () => { if (bladPaper !== 'A4') { bladPaper = 'A4'; if (tab === 'blad') render(); } });
 function bladCfg() {
   const b = S.blad || {}, c = v => Math.round(+v) || 0;
   const n = Math.min(40, Math.max(4, c(b.n) || (S.players.length >= 4 ? S.players.length : 16))), courts = Math.min(12, Math.max(1, c(b.courts) || S.courts));
@@ -773,8 +783,9 @@ function viewBlad() {
       <label>Spelers <input type="number" min="4" max="40" value="${cfg.n}" onchange="setBlad('n',this.value)"></label>
       <label>Velden <input type="number" min="1" max="12" value="${cfg.courts}" onchange="setBlad('courts',this.value)"></label>
       <label>Rondes <input type="number" min="1" max="30" value="${cfg.rounds}" onchange="setBlad('rounds',this.value)"></label>
-      <button class="primary" onclick="window.print()" ${bladS ? '' : 'disabled'}>🖨 Afdrukken</button>
     </div>
+    <div class="row" style="margin-top:10px"><b>🖨 Afdrukken:</b>${Object.keys(PAPERS).map(p => `<button class="${p === 'A4' ? 'primary' : ''}" onclick="bladPrint('${p}')" ${bladS ? '' : 'disabled'}>${p}</button>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 0">Op A3 tot A0 wordt het hele blad in dezelfde verhouding vergroot, om op te hangen. Neemt de printer het formaat niet over, kies het dan zelf in het afdrukvenster (Papierformaat), of kies "Opslaan als PDF" en laat die PDF afdrukken waar een grote printer staat.</p>
     <p class="small muted" style="margin:10px 0 0">${bladOwn() ? `Dit blad wijkt af van de instellingen bij Loting. <button class="sm" onclick="bladReset()">Instellingen van de loting overnemen</button>`
       : `Dit is hetzelfde schema als bij <a href="#" onclick="go('loting');return false">Loting</a>: nummer 1 op het blad is speler 1 op de spelerslijst.`}</p>
     ${msg ? `<p class="small" style="color:var(--bad);margin-bottom:0">${esc(msg)}</p>` : ''}</div>`;
@@ -786,13 +797,15 @@ function viewBlad() {
   const mn = Math.min(...r.played), mx = Math.max(...r.played);
   // Afdruk op A4: de rijen van het schema worden zo hoog als het blad toelaat (zoveel mogelijk plaats voor de score), tussen 12 en 30 mm.
   const free = (wide ? 190 : 277) - 20 - nRows * 6.4 - 9 - 30, rh = Math.max(12, Math.min(30, Math.floor(free / r.rounds.length * 10) / 10));
-  const tw = String(cfg.n).length * 2 + 1, rw = anyRest ? Math.max(...r.rounds.map(x => x.rest.map(p => p + 1).join(', ').length)) : 0;
-  return form + `${wide ? '<style>@media print{@page{size:A4 landscape}}</style>' : ''}<div class="sheet${maxC >= 7 ? ' narrow' : ''}" style="--rh:${rh}mm;--tw:${tw}ch;--rw:${Math.min(16, Math.max(5, Math.ceil(rw / 2) + 2))}ch">
+  const [pw, ph] = PAPERS[bladPaper] || PAPERS.A4, zf = pw / 210;
+  const pageStyle = `<style>@media print{@page{size:${wide ? ph + 'mm ' + pw : pw + 'mm ' + ph}mm;margin:${Math.round(10 * zf)}mm}.sheet{zoom:${zf.toFixed(4)}}}</style>`;
+  const tw = String(cfg.n).length * 2 + 1 /* tekens per team, bv. 12-15 */, me = tw * 1.2 + 3.4 /* breedte van "12-15 tegen 16-20" in letterhoogtes */, rw = anyRest ? Math.max(...r.rounds.map(x => x.rest.map(p => p + 1).join(', ').length)) : 0;
+  return form + `${pageStyle}<div class="sheet" style="--rh:${rh}mm;--me:${me.toFixed(1)};--smw:${Math.round(maxC * (me * 15 + 18) + 60 + (anyRest ? 90 : 0))}px;--rw:${Math.min(16, Math.max(5, Math.ceil(rw / 2) + 2))}ch">
     <div class="sheet-head"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><div><div class="sheet-title">${esc(S.title || 'Padeltornooi')}</div>
       <div class="small">${cfg.n} spelers · ${pl.m} ${pl.m === 1 ? 'veld' : 'velden'} · ${cfg.rounds} ${cfg.rounds === 1 ? 'ronde' : 'rondes'} · iedereen speelt ${mn === mx ? mn : mn + ' of ' + mx} matchen</div></div></div>
     <table class="names">${Array.from({ length: nRows }, (_, i) => `<tr>${Array.from({ length: cols }, (_, c) => nameRow(i + 1 + c * nRows)).join('')}</tr>`).join('')}</table>
-    <table class="sched"><thead><tr><th class="rn-h">Ronde</th>${Array.from({ length: maxC }, (_, c) => `<th>Veld ${c + 1}</th>`).join('')}${anyRest ? '<th class="rst-h">Rust</th>' : ''}</tr></thead>
-    ${r.rounds.map((x, i) => `<tr><td class="rn">${i + 1}</td>${Array.from({ length: maxC }, (_, c) => { const m = x.matches[c]; return m ? `<td class="m"><div class="mc"><div class="ml"><span class="t">${m[0] + 1}-${m[1] + 1}</span><span>tegen</span><span class="t">${m[2] + 1}-${m[3] + 1}</span></div><span class="box"></span></div></td>` : '<td class="muted">–</td>'; }).join('')}${anyRest ? `<td class="rst">${x.rest.map(p => p + 1).join(', ')}</td>` : ''}</tr>`).join('')}</table>
+    <div class="sched-wrap"><table class="sched"><thead><tr><th class="rn-h">Ronde</th>${Array.from({ length: maxC }, (_, c) => `<th>Veld ${c + 1}</th>`).join('')}${anyRest ? '<th class="rst-h">Rust</th>' : ''}</tr></thead>
+    ${r.rounds.map((x, i) => `<tr><td class="rn">${i + 1}</td>${Array.from({ length: maxC }, (_, c) => { const m = x.matches[c]; return m ? `<td class="m"><div class="mc"><div class="ml"><span class="t">${m[0] + 1}-${m[1] + 1}</span><span class="vs">tegen</span><span class="t t2">${m[2] + 1}-${m[3] + 1}</span></div><span class="box"></span></div></td>` : '<td class="muted">–</td>'; }).join('')}${anyRest ? `<td class="rst">${x.rest.map(p => p + 1).join(', ')}</td>` : ''}</tr>`).join('')}</table></div>
     <div class="small sheet-foot">${perfect ? 'Niemand speelt twee keer met dezelfde partner of tegen dezelfde tegenstander.' : `In dit schema zijn ${r.partnerRep} herhaalde partner(s) en ${r.oppRep} herhaalde tegenstander(s) niet te vermijden.`} 9-16 betekent: speler 9 speelt samen met speler 16. Noteer de score in het vakje.</div>
     <div class="small sheet-foot">Padelmix · gemaakt door MKict · mkict.be</div></div>`;
 }
