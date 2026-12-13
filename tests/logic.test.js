@@ -51,6 +51,18 @@ for (const [name, n, rounds, eq] of [['20-4-9-gelijk.txt', 20, 9, true], ['20-4-
   assert(r && !r.partnerRep && !r.oppRep, name + ' moet zonder herhalingen zijn');
 }
 console.log(`${files} instellingen hebben een geldig vooraf berekend schema (${fs.readdirSync(dir).length} bestanden), waarvan ${perfect} zonder enige herhaling`);
+// Automatische rondes: de tabel in index.html moet kloppen met de schema's, en met Koens voorbeelden (4 velden).
+{
+  assert.deepStrictEqual(PD.AUTO, require('../tools/autorondes.js').table(), 'AUTO in index.html wijkt af van schemas/: draai node tools/autorondes.js');
+  for (const [n, rounds, each] of [[14, 7, 6], [16, 7, 7], [20, 10, 8]]) {
+    assert.strictEqual(PD.autoRounds(n, 4), rounds, `${n} spelers`);
+    const pl = PD.plan(n, 4, rounds, false); assert.deepStrictEqual([pl.min, pl.max], [each, each], `${n} spelers: ${each} matchen elk`);
+  }
+  // 12 spelers op 3 velden: 5 rondes zonder herhaalde tegenstander is bewezen onmogelijk, dus 4.
+  assert.strictEqual(PD.autoRounds(12, 4), 4);
+  assert.strictEqual(PD.autoRounds(3, 4), null); assert.strictEqual(PD.autoRounds(21, 4), null);
+  console.log('Automatische rondes: tabel klopt met de schema\'s');
+}
 // Meerdere tornooien in één browser: unieke namen, hernoemen, verwijderen, overzetten van de oude opslag.
 {
   const mem = new Map(), st = { get length() { return mem.size; }, key: i => [...mem.keys()][i], getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
