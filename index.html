@@ -554,7 +554,7 @@ const RANKS = {
   winst: { label: 'Meest gewonnen matchen', text: 'Wie het meest matchen wint. Bij gelijk aantal: het beste gemiddelde saldo per match (games voor min tegen), dan het gemiddeld aantal gewonnen games per match.', key: s => [-s.won, -sal(s), -avg(s)] },
   games: { label: 'Meeste gewonnen games (gemiddeld)', text: 'Wie gemiddeld het meest games per match wint. Bij gelijk gemiddelde: het beste saldo per match.', key: s => [-avg(s), -sal(s)] },
   saldo: { label: 'Beste gemiddelde gamesaldo', text: 'Wie gemiddeld per match het beste saldo heeft (games voor min tegen). Bij gelijk saldo: het meest gewonnen games per match.', key: s => [-sal(s), -avg(s)] },
-  bert: { label: 'Systeem Bert', text: 'De spelers met het minst verloren matchen en zij die er net één meer verloren, vormen samen de kopgroep. Daarin wint het beste gemiddelde gamesaldo per match (bij gelijk saldo: het meest gewonnen games per match). Daaronder hetzelfde met de rest: de volgende groep begint bij het laagste aantal verloren matchen dat overblijft, plus wie er één meer verloor.', key: (s, all) => [bertGroup(s, all), -sal(s), -avg(s)] },
+  bert: { label: 'Systeem Bert', text: 'De spelers met het minst verloren matchen en zij die er net één meer verloren, vormen samen de kopgroep. Daarin wint wie gemiddeld het meest games per match won (bij gelijk gemiddelde: het beste gamesaldo per match). Daaronder hetzelfde met de rest: de volgende groep begint bij het laagste aantal verloren matchen dat overblijft, plus wie er één meer verloor.', key: (s, all) => [bertGroup(s, all), -avg(s), -sal(s)] },
 };
 // Systeem Bert: groepen van L en L+1 verloren matchen, L telkens het laagste aantal dat nog overblijft.
 function bertGroup(s, all) {
