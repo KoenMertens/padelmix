@@ -541,16 +541,20 @@ function viewOverview() {
 function setScore(r, m, side, v) {
   const x = S.draw.rounds[r].matches[m]; v = String(v).trim();
   x[side] = v === '' || !(+v >= 0) ? null : Math.round(+v); save();
-  const el = $(`m-${r}-${m}`); if (el) el.outerHTML = courtHtml(r, m);
+  // Alleen de teamnamen (winnaar in vet) vernieuwen, niet de invulvakjes: zo blijft de focus staan en springt Tab gewoon naar het volgende vakje.
+  const el = $(`m-${r}-${m}`); if (!el) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = courtHtml(r, m);
+  el.querySelector('.teams').replaceWith(tmp.querySelector('.teams'));
+  el.querySelectorAll('input')[side === 's1' ? 0 : 1].value = x[side] ?? '';
 }
 const winner = m => m.s1 == null || m.s2 == null || m.s1 === m.s2 ? 0 : m.s1 > m.s2 ? 1 : 2;
 function courtHtml(r, i) {
   const m = S.draw.rounds[r].matches[i], w = winner(m), team = (t, k) => `<span class="${w === k ? 'w' : ''}">${pnum(t[0])}${esc(pname(t[0]))} + ${pnum(t[1])}${esc(pname(t[1]))}</span>`;
   return `<div class="court" id="m-${r}-${i}"><span class="cno">Veld ${i + 1}</span>
     <span class="teams">${team(m.t1, 1)}<br><span class="vs">tegen</span> ${team(m.t2, 2)}</span>
-    <input type="number" min="0" inputmode="numeric" value="${m.s1 ?? ''}" aria-label="Score team 1" onchange="setScore(${r},${i},'s1',this.value)">
+    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${m.s1 ?? ''}" aria-label="Score team 1" onchange="setScore(${r},${i},'s1',this.value)">
     <span class="muted">–</span>
-    <input type="number" min="0" inputmode="numeric" value="${m.s2 ?? ''}" aria-label="Score team 2" onchange="setScore(${r},${i},'s2',this.value)"></div>`;
+    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${m.s2 ?? ''}" aria-label="Score team 2" onchange="setScore(${r},${i},'s2',this.value)"></div>`;
 }
 function viewRondes() {
   const d = S.draw;
