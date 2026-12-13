@@ -105,6 +105,11 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 .rankpick.compact label{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rankpick.compact select{display:inline-block;margin-top:0}
 .rankpick label.off{color:var(--muted)}.rankpick select:disabled{background:#f1f1f1;color:var(--muted);cursor:not-allowed}
 .printonly{display:none}
+/* Podium in de stand: beker in goud, zilver en brons in de kantlijn; de winnaar krijgt bovendien een groene rij en naam. */
+.cup{width:19px;height:19px;vertical-align:-4px;margin-right:5px;stroke:#0006;stroke-width:.7;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cup1{fill:#e8b100}.cup2{fill:#aab2bd}.cup3{fill:#c57a3a}
+tr.win td{background:var(--done);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+tr.win td.wname{color:var(--ok);font-weight:700}
 @media print{
   .printonly{display:block}
   header nav,.noprint,.maker-logo,.tsw,.help-btn{display:none!important}
@@ -679,6 +684,8 @@ function standings() {
   const all = [...st.values()];
   return all.map(s => ({ ...s, key: rankKey(s, all) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
 }
+// Bekertje voor het podium: 1 = goud, 2 = zilver, 3 = brons.
+const cupIcon = (p, label) => `<svg class="cup cup${p}" viewBox="0 0 24 24" role="img" aria-label="${label}"><path d="M7 3h10v2h4v3a4 4 0 0 1-4.3 4A5 5 0 0 1 13 14.9V18h3.5v3h-9v-3H11v-3.1A5 5 0 0 1 7.3 12 4 4 0 0 1 3 8V5h4zm0 4H5v1a2 2 0 0 0 2 2zm10 0v3a2 2 0 0 0 2-2V7z"/></svg>`;
 function viewStand() {
   if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting. Ga naar <a href="#" onclick="go('loting');return false">Loting</a>.</p></div>`;
   const rows = standings(); let pos = 0;
@@ -687,7 +694,8 @@ function viewStand() {
     <p class="small muted">Wisselen kan altijd, ook met gespeelde matchen: de stand rekent meteen om, de scores blijven staan.</p></div>
   <p class="small muted printonly"><b>Wie wint: ${rankRule().label.toLowerCase()}${tieRule() ? ', bij gelijke stand ' + tieRule().label.toLowerCase() : ''}.</b></p>
   <div style="overflow-x:auto"><table><tr><th class="num">#</th><th>Speler</th><th class="num">Gespeeld</th><th class="num">Gewonnen</th><th class="num">Gelijk</th><th class="num">Verloren</th><th class="num">Voor</th><th class="num">Tegen</th><th class="num">Saldo</th><th class="num">Gem. games</th></tr>
-  ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; return `<tr><td class="num">${pos}</td><td>${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td><td class="num">${s.played ? avg(s).toFixed(2).replace('.', ',') : '–'}</td></tr>`; }).join('')}
+  ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; const pod = s.played > 0 && pos <= 3 ? pos : 0, what = ['', 'Winnaar', 'Tweede plaats', 'Derde plaats'][pod];
+    return `<tr${pod ? ` class="${pod === 1 ? 'win' : 'pod'}" title="${what}"` : ''}><td class="num" style="white-space:nowrap">${pod ? cupIcon(pod, what) : ''}${pos}</td><td class="wname">${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td><td class="num">${s.played ? avg(s).toFixed(2).replace('.', ',') : '–'}</td></tr>`; }).join('')}
   </table></div><div class="row noprint" style="margin-top:10px"><button onclick="window.print()">🖨 Afdrukken</button></div></div>`;
 }
 
