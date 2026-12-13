@@ -304,7 +304,12 @@ const PD = (() => {
     const c = check(n, rs); if (!c.ok) return null;
     return { rounds: rs, plan: pl, ...c };
   }
-  return { plan, restPlan, anneal, check, solve, toText, fromText, fileName, load, MAXN, MAXR };
+  // Standaard aantal rondes: het meeste rondes waarvoor er een perfect schema is (niemand twee keer met dezelfde partner,
+  // niemand twee keer tegen dezelfde tegenstander), per aantal spelers en per aantal velden in gebruik (1 tot 5).
+  // Afgeleid uit de schema's in schemas/ met: node tools/autorondes.js (12 = het meeste dat vooraf berekend is).
+  const AUTO = {4: [1], 5: [1], 6: [2], 7: [2], 8: [2, 3], 9: [2, 3], 10: [4, 5], 11: [12, 6], 12: [12, 7, 4], 13: [12, 9, 6], 14: [12, 10, 7], 15: [12, 6, 8], 16: [12, 6, 9, 7], 17: [12, 6, 10, 7], 18: [12, 12, 12, 8], 19: [12, 12, 12, 9], 20: [12, 12, 12, 10, 8]};
+  function autoRounds(n, courts) { const m = plan(n, courts, 1, false).m; return (AUTO[n] && AUTO[n][m - 1]) || null; }
+  return { plan, restPlan, anneal, check, solve, toText, fromText, fileName, load, autoRounds, AUTO, MAXN, MAXR };
 })();
 
 /* =========================================================================
@@ -364,7 +369,7 @@ const TS = (() => {
 /* =========================================================================
    Opslag en schermen
    ========================================================================= */
-const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, rank: 'verlies', tie: 'games', fixed: true, blad: null, draw: null });
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, roundsAuto: true, rank: 'verlies', tie: 'games', fixed: true, blad: null, draw: null });
 let S = fresh(), tab = 'spelers', busy = false, msg = '', tErr = '';
 // Welk tornooi? ?t=naam in het adres. Zonder naam (of met een naam die hier nog niet bestaat) komt eerst het keuzescherm.
 const T_ASKED = (() => { try { return TS.clean(new URLSearchParams(location.search).get('t')); } catch (e) { return ''; } })();
@@ -468,7 +473,7 @@ function toggleHelp() { helpOpen = !helpOpen; render(); if (helpOpen) window.scr
 const introHtml = () => `<div class="card intro noprint"><div class="intro-head"><h2>👋 Welkom bij Padelmix! Zo werkt het in 3 stappen</h2><button class="sm" onclick="introHide()">Verberg</button></div>
   <p>Voor vriendschappelijke padeltornooien waarin iedereen telkens met een andere partner en tegen andere tegenstanders speelt.</p>
   <ol><li><b>Spelers toevoegen</b>: typ de namen of plak een hele lijst.</li>
-  <li><b>Loting maken</b>: kies het aantal velden en rondes en klik op "Loting maken". Het schema ligt vast: speler 1 op de lijst is nummer 1 (met "Namen door elkaar" krijgt iedereen een ander nummer). Niemand speelt twee keer met dezelfde partner, en waar het wiskundig kan ook nooit twee keer tegen dezelfde tegenstander. Rust wordt eerlijk verdeeld.</li>
+  <li><b>Loting maken</b>: het aantal spelers volgt de namen, velden staat standaard op 4 en het aantal rondes wordt automatisch gekozen: zoveel als kan zonder dat iemand een tegenstander opnieuw tegenkomt. Pas het gerust aan en klik op "Loting maken". Het schema ligt vast: speler 1 op de lijst is nummer 1 (met "Namen door elkaar" krijgt iedereen een ander nummer). Niemand speelt twee keer met dezelfde partner, en waar het wiskundig kan ook nooit twee keer tegen dezelfde tegenstander. Rust wordt eerlijk verdeeld.</li>
   <li><b>Scores invullen</b>: bij "Rondes" zie je wie met wie op welk veld speelt en vul je de scores in. De stand volgt vanzelf; wie wint kies je zelf (bv. minst verloren matchen).</li></ol>
   <p class="small">Liever op papier? Bij "Afdrukblad" druk je vooraf een schema op nummers af, waarop de spelers zelf hun naam invullen. De site gebruikt hetzelfde schema, met dezelfde nummers.</p>
   <p class="small">Alles blijft bewaard in deze browser, per tornooi. Download na het tornooi een back-up bij "Instellingen & back-up".</p>
@@ -498,7 +503,23 @@ function viewSpelers() {
   ${S.players.length >= 4 ? `<div class="row noprint">${drawOk() ? `<button class="primary" onclick="go('rondes')">Naar de rondes →</button>` : `<button class="primary" onclick="go('loting')">Verder naar de loting →</button>`}</div>` : ''}`;
 }
 
-function setNum(k, v, lo, hi) { v = Math.round(+v); if (!(v >= lo)) v = lo; if (v > hi) v = hi; S[k] = v; save(); render(); }
+function setNum(k, v, lo, hi) { v = Math.round(+v); if (!(v >= lo)) v = lo; if (v > hi) v = hi; if (k === 'rounds') S.roundsAuto = false; S[k] = v; save(); render(); }
+// Automatische rondes: zolang die aan staan, volgt het aantal rondes het aantal spelers en velden.
+function syncAuto() {
+  if (!S.roundsAuto) return;
+  const a = PD.autoRounds(S.players.length, S.courts);
+  if (a && a !== S.rounds) { S.rounds = a; save(); }
+}
+function setAuto() { S.roundsAuto = true; syncAuto(); save(); render(); }
+function autoInfo(n) {
+  if (n < 4) return '';
+  const a = PD.autoRounds(n, S.courts), m = PD.plan(n, S.courts, 1, false).m;
+  const why = a ? `het meeste waarbij niemand twee keer met dezelfde partner of tegen dezelfde tegenstander speelt (${n} spelers op ${m} ${m === 1 ? 'veld' : 'velden'})` : '';
+  const head = `Het aantal spelers volgt de namen op de spelerslijst${S.courts === 4 ? '; velden staat standaard op 4' : ''}.`;
+  if (!a) return `<p class="small muted" style="margin:0 0 8px">${head} Voor meer dan ${PD.MAXN} spelers kiest de site het aantal rondes niet automatisch; kies het zelf.</p>`;
+  if (S.roundsAuto && S.rounds === a) return `<p class="small muted" style="margin:0 0 8px">✨ Automatisch gekozen: <b>${a} rondes</b>, ${why}. ${head} Je kan alles zelf aanpassen.</p>`;
+  return `<p class="small muted" style="margin:0 0 8px">Rondes zelf gekozen. ${head} Automatisch zou het <b>${a} rondes</b> zijn, ${why}. <button class="sm" onclick="setAuto()">Automatisch kiezen</button></p>`;
+}
 function infoPlan() {
   const n = S.players.length, pl = PD.plan(n, S.courts, S.rounds, false);
   if (n < 4) return { pl, html: `<div class="notice">Je hebt minstens 4 spelers nodig (nu ${n}).</div>` };
@@ -523,9 +544,11 @@ function viewLoting() {
   }
   return `<div class="card noprint"><h2>Loting</h2>
     <div class="row">
+      <label>Spelers <input type="number" value="${n}" disabled title="Het aantal namen op de spelerslijst"></label>
       <label>Velden <input type="number" min="1" max="12" value="${S.courts}" onchange="setNum('courts',this.value,1,12)"></label>
       <label>Rondes <input type="number" min="1" max="30" value="${S.rounds}" onchange="setNum('rounds',this.value,1,30)"></label>
     </div>
+    ${autoInfo(n)}
     ${info.html}
     ${drawButtons(n)}
   </div>${res}`;
@@ -649,6 +672,8 @@ function fixRank(j) {
   if (!['games', 'saldo'].includes(j.tie)) j.tie = j.rank === 'winst' ? 'saldo' : 'games';
   // Opties die niet meer bestaan ("iedereen evenveel matchen", "groot afdrukken"); een loting die ermee gemaakt is, blijft gewoon werken.
   delete j.equal; delete j.bladBig; if (j.blad) delete j.blad.equal;
+  // Tornooien van vóór de automatische rondes houden hun eigen aantal rondes.
+  if (typeof j.roundsAuto !== 'boolean') j.roundsAuto = false;
   return j;
 }
 const rankRule = () => RANKS[S.rank] || RANKS.verlies;
@@ -717,9 +742,17 @@ function viewStand() {
 let bladS = null, bladKey = '', bladBusy = false;
 function bladCfg() {
   const b = S.blad || {}, c = v => Math.round(+v) || 0;
-  return { n: Math.min(40, Math.max(4, c(b.n) || (S.players.length >= 4 ? S.players.length : 16))), courts: Math.min(12, Math.max(1, c(b.courts) || S.courts)), rounds: Math.min(30, Math.max(1, c(b.rounds) || S.rounds)) };
+  const n = Math.min(40, Math.max(4, c(b.n) || (S.players.length >= 4 ? S.players.length : 16))), courts = Math.min(12, Math.max(1, c(b.courts) || S.courts));
+  // Zonder namen volgt het blad de automatische rondes voor het aantal spelers op het blad.
+  const dflt = (S.roundsAuto && S.players.length < 4 && PD.autoRounds(n, courts)) || S.rounds;
+  return { n, courts, rounds: Math.min(30, Math.max(1, c(b.rounds) || dflt)) };
 }
-function setBlad(k, v) { S.blad = { ...bladCfg(), [k]: v }; save(); render(); }
+function setBlad(k, v) {
+  const c = { ...bladCfg(), [k]: v };
+  // Met automatische rondes volgt het blad mee als je het aantal spelers of velden verandert.
+  if (k !== 'rounds' && S.roundsAuto) { const a = PD.autoRounds(Math.round(+c.n) || 0, Math.round(+c.courts) || 0); if (a) c.rounds = a; }
+  S.blad = c; save(); render();
+}
 function bladLoad(cfg, key) {
   bladBusy = true; bladS = null; bladKey = key;
   const done = r => { if (bladKey !== key) return; bladS = r; bladBusy = false; render(); };
@@ -811,7 +844,7 @@ function renameTournament(v) {
 // Nieuw tornooi vanuit de instellingen (met of zonder de spelers van dit tornooi) of vanuit het keuzescherm.
 function createTournament(inputId, keep) {
   const name = TS.clean($(inputId)?.value), st = fresh();
-  if (keep) Object.assign(st, { players: S.players, nextId: S.nextId, courts: S.courts, rounds: S.rounds, rank: S.rank, tie: S.tie });
+  if (keep) Object.assign(st, { players: S.players, nextId: S.nextId, courts: S.courts, rounds: S.rounds, roundsAuto: S.roundsAuto, rank: S.rank, tie: S.tie });
   let r;
   try { r = TS.create(localStorage, name, st); } catch (e) { r = name ? { name } : { error: 'empty' }; }
   if (r.error) { tErr = tMsg(r); msg = ''; render(); $(inputId)?.focus(); return; }
@@ -852,6 +885,7 @@ function render() {
     $('ttl').textContent = 'Kies een tornooi'; document.title = 'Padelmix'; document.body.classList.remove('blad');
     $('nav').innerHTML = ''; $('tsw').hidden = true; $('app').innerHTML = introIf(true) + viewChooser(); return;
   }
+  syncAuto();
   $('ttl').textContent = TID; document.title = TID + ' – Padelmix';
   document.body.classList.toggle('blad', tab === 'blad');
   $('nav').innerHTML = TABS.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" onclick="go('${k}')">${l}</button>`).join('');
