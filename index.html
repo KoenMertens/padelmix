@@ -100,7 +100,13 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 .credit a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 .credit a:hover{color:var(--ink)}
 .credit img{height:30px;width:auto;display:block}
+.rankpick label{display:block;font-weight:600;margin-top:8px}.rankpick label:first-child{margin-top:0}
+.rankpick select{display:block;margin-top:4px;font-weight:400;max-width:100%}.rankpick p{margin:6px 0 0}
+.rankpick.compact label{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rankpick.compact select{display:inline-block;margin-top:0}
+.rankpick label.off{color:var(--muted)}.rankpick select:disabled{background:#f1f1f1;color:var(--muted);cursor:not-allowed}
+.printonly{display:none}
 @media print{
+  .printonly{display:block}
   header nav,.noprint,.maker-logo,.tsw,.help-btn{display:none!important}
   header{background:none;color:#000;padding:0 0 6px;border:0} .credit img{height:24px}
   body.blad header,body.blad .credit{display:none!important} body.blad main{padding:0;max-width:none} .sheet{border:0;padding:0;max-width:none}
@@ -347,7 +353,7 @@ const TS = (() => {
 /* =========================================================================
    Opslag en schermen
    ========================================================================= */
-const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', fixed: true, blad: null, bladBig: false, draw: null });
+const fresh = () => ({ title: 'Padeltornooi', players: [], nextId: 1, courts: 4, rounds: 7, equal: false, rank: 'verlies', tie: 'games', fixed: true, blad: null, bladBig: false, draw: null });
 let S = fresh(), tab = 'spelers', busy = false, msg = '', tErr = '';
 // Welk tornooi? ?t=naam in het adres. Zonder naam (of met een naam die hier nog niet bestaat) komt eerst het keuzescherm.
 const T_ASKED = (() => { try { return TS.clean(new URLSearchParams(location.search).get('t')); } catch (e) { return ''; } })();
@@ -358,7 +364,7 @@ if (storageOk) {
   const moved = TS.migrate(localStorage);
   if (moved && !T_ASKED) { location.replace(tUrl(moved)); }       // het tornooi van vroeger opent meteen onder zijn naam
   TID = T_ASKED ? TS.find(localStorage, T_ASKED) : '';
-  if (TID) { try { const j = JSON.parse(localStorage.getItem(TS.key(TID))); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), j); } catch (e) {} S.title = TID; }
+  if (TID) { try { const j = JSON.parse(localStorage.getItem(TS.key(TID))); if (j && Array.isArray(j.players)) S = Object.assign(fresh(), fixRank(j)); } catch (e) {} S.title = TID; }
 } else if (T_ASKED) { TID = T_ASKED; S.title = TID; }                // opslaan lukt niet: het tornooi leeft alleen in dit venster
 const save = () => { if (!TID || !storageOk) return; try { localStorage.setItem(TS.key(TID), JSON.stringify(S)); } catch (e) {} };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -603,15 +609,20 @@ function viewRondes() {
   <div class="row noprint"><button class="primary" onclick="go('stand')">Bekijk de stand →</button></div>`;
 }
 
-// Wie wint het tornooi? Elke regel: uitleg + sorteersleutels (kleiner = beter).
+// Wie wint het tornooi? Twee keuzes: het hoofdcriterium (S.rank) en wat beslist bij gelijke stand (S.tie).
+// Sorteersleutels: kleiner = beter. Gemiddelden per gespeelde match; een gelijkspel telt niet als winst of verlies.
 const avg = s => s.played ? s.gf / s.played : 0;
 const sal = s => s.played ? (s.gf - s.ga) / s.played : 0;
 const RANKS = {
-  verlies: { label: 'Minst verloren matchen', text: 'Wie het minst matchen verliest. Bij gelijk aantal: het hoogste gemiddeld aantal gewonnen games per match.', key: s => [s.lost, -avg(s)] },
-  winst: { label: 'Meest gewonnen matchen', text: 'Wie het meest matchen wint. Bij gelijk aantal: het beste gemiddelde saldo per match (games voor min tegen), dan het gemiddeld aantal gewonnen games per match.', key: s => [-s.won, -sal(s), -avg(s)] },
-  games: { label: 'Meeste gewonnen games (gemiddeld)', text: 'Wie gemiddeld het meest games per match wint. Bij gelijk gemiddelde: het beste saldo per match.', key: s => [-avg(s), -sal(s)] },
-  saldo: { label: 'Beste gemiddelde gamesaldo', text: 'Wie gemiddeld per match het beste saldo heeft (games voor min tegen). Bij gelijk saldo: het meest gewonnen games per match.', key: s => [-sal(s), -avg(s)] },
-  bert: { label: 'Systeem Bert', text: 'De spelers met het minst verloren matchen en zij die er net één meer verloren, vormen samen de kopgroep. Daarin wint wie gemiddeld het meest games per match won (bij gelijk gemiddelde: het beste gamesaldo per match). Daaronder hetzelfde met de rest: de volgende groep begint bij het laagste aantal verloren matchen dat overblijft, plus wie er één meer verloor.', key: (s, all) => [bertGroup(s, all), -avg(s), -sal(s)] },
+  verlies: { label: 'Minst verloren matchen', text: 'Wie het minst matchen verliest, staat bovenaan. Een gelijkspel telt niet als verlies.', key: s => [s.lost] },
+  winst: { label: 'Meest gewonnen matchen', text: 'Wie het meest matchen wint, staat bovenaan. Een gelijkspel telt niet als winst.', key: s => [-s.won] },
+  games: { label: 'Meeste gewonnen games (gemiddeld)', text: 'Wie gemiddeld per match het meest games wint, staat bovenaan. Winst of verlies van de match zelf telt niet mee, alleen de games.', key: s => [-avg(s)], fixedTie: 'saldo' },
+  saldo: { label: 'Beste gamesaldo (gemiddeld)', text: 'Wie gemiddeld per match het beste gamesaldo heeft (gewonnen min verloren games), staat bovenaan. Winst of verlies van de match zelf telt niet mee, alleen het verschil in games.', key: s => [-sal(s)], fixedTie: 'games' },
+  bert: { label: 'Systeem Bert', text: 'De spelers met het minst verloren matchen en zij die er net één meer verloren, vormen samen de kopgroep. Daarin wint wie gemiddeld het meest games per match won (bij gelijk gemiddelde: het beste gamesaldo per match). Daaronder hetzelfde met de rest: de volgende groep begint bij het laagste aantal verloren matchen dat overblijft, plus wie er één meer verloor.', key: (s, all) => [bertGroup(s, all), -avg(s), -sal(s)], ownTie: true },
+};
+const TIES = {
+  games: { label: 'Gemiddeld gewonnen games', text: 'Bij gelijke stand wint wie gemiddeld per match het meest games won. Is ook dat gelijk, dan beslist het gemiddelde gamesaldo.', key: s => [-avg(s), -sal(s)] },
+  saldo: { label: 'Gemiddeld gamesaldo', text: 'Bij gelijke stand wint wie gemiddeld per match het beste gamesaldo heeft (gewonnen min verloren games). Is ook dat gelijk, dan beslist het gemiddeld aantal gewonnen games.', key: s => [-sal(s), -avg(s)] },
 };
 // Systeem Bert: groepen van L en L+1 verloren matchen, L telkens het laagste aantal dat nog overblijft.
 function bertGroup(s, all) {
@@ -620,13 +631,40 @@ function bertGroup(s, all) {
   for (const l of losses) { if (start === null || l > start + 1) { g++; start = l; } if (l === s.lost) return g; }
   return g + 1;
 }
+// Oude tornooien bewaarden één regel. 'Meest gewonnen matchen' gebruikte toen eerst het saldo, de rest eerst de games.
+// Let op: dit draait al bij het inladen, vóór RANKS en TIES bestaan, dus hier staan de namen letterlijk.
+function fixRank(j) {
+  if (!['verlies', 'winst', 'games', 'saldo', 'bert'].includes(j.rank)) j.rank = 'verlies';
+  if (!['games', 'saldo'].includes(j.tie)) j.tie = j.rank === 'winst' ? 'saldo' : 'games';
+  return j;
+}
 const rankRule = () => RANKS[S.rank] || RANKS.verlies;
+// Welke regel beslist bij gelijke stand echt? Bij games of saldo als hoofdcriterium is dat altijd het andere.
+const tieRule = () => { const r = rankRule(); return r.ownTie ? null : TIES[r.fixedTie || S.tie] || TIES.games; };
+const rankKey = (s, all) => { const t = tieRule(); return [...rankRule().key(s, all), ...(t ? t.key(s) : [])]; };
 const cmpKey = (a, b) => { for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-9) return a[i] - b[i]; return 0; };
+function setRank(k, v) { S[k] = v; save(); render(); }
+function tieText() {
+  const r = rankRule();
+  if (r.ownTie) return 'Systeem Bert heeft zijn eigen volgorde bij gelijke stand (zie hierboven), dus deze keuze telt hier niet.';
+  if (r.fixedTie) return `${TIES[r.fixedTie].text} (Hier kan je niets anders kiezen: ${r.fixedTie === 'saldo' ? 'de gewonnen games zijn' : 'het gamesaldo is'} al het hoofdcriterium.)`;
+  return tieRule().text;
+}
+// De twee keuzelijsten met hun uitleg. Op de startpagina als kaart, op de stand bovenaan.
+function rankChoices(compact) {
+  const r = rankRule(), t = tieRule(), off = r.ownTie || r.fixedTie;
+  const tieSel = r.ownTie ? '' : (r.fixedTie || S.tie);
+  return `<div class="rankpick${compact ? ' compact' : ''}">
+    <label>1. Wie staat bovenaan? <select id="rankMain" onchange="setRank('rank',this.value)">${Object.entries(RANKS).map(([k, x]) => `<option value="${k}" ${r === x ? 'selected' : ''}>${x.label}</option>`).join('')}</select></label>
+    <p class="small muted">${r.text}</p>
+    <label class="${off ? 'off' : ''}">2. Bij gelijke stand <select id="rankTie" ${off ? 'disabled' : ''} onchange="setRank('tie',this.value)">${r.ownTie ? '<option selected>Eigen regel van Systeem Bert</option>' : ''}${Object.entries(TIES).map(([k, x]) => `<option value="${k}" ${tieSel === k ? 'selected' : ''} ${r.fixedTie && r.fixedTie !== k ? 'disabled' : ''}>${x.label}</option>`).join('')}</select></label>
+    <p class="small muted">${tieText()}</p>
+  </div>`;
+}
 function rankPicker() {
   return `<div class="card noprint"><h3>Wie wint het tornooi?</h3>
-    <select onchange="S.rank=this.value;save();render()" aria-label="Wie wint het tornooi?">${Object.entries(RANKS).map(([k, r]) => `<option value="${k}" ${rankRule() === r ? 'selected' : ''}>${r.label}</option>`).join('')}</select>
-    <p class="small muted" style="margin:8px 0 0">${rankRule().text}</p>
-    <p class="small muted" style="margin:6px 0 0">Games en saldo tellen als gemiddelde per match, zodat het ook eerlijk blijft als niet iedereen evenveel matchen speelt. Je kan dit op elk moment veranderen; de stand past zich aan.</p></div>`;
+    ${rankChoices(false)}
+    <p class="small muted" style="margin:6px 0 0">Games en saldo tellen als gemiddelde per match, zodat het ook eerlijk blijft als niet iedereen evenveel matchen speelt. Wie nog niets speelde, staat onderaan; wie volledig gelijk staat, deelt de plaats. Je kan dit op elk moment veranderen; de stand past zich aan.</p></div>`;
 }
 function standings() {
   const st = new Map(S.players.map(p => [p.id, { id: p.id, name: p.name, played: 0, won: 0, draw: 0, lost: 0, gf: 0, ga: 0 }]));
@@ -638,16 +676,16 @@ function standings() {
       s.played++; s.gf += f; s.ga += a; if (!w) s.draw++; else if (w === k) s.won++; else s.lost++;
     }));
   }));
-  const key = rankRule().key, all = [...st.values()];
-  return all.map(s => ({ ...s, key: key(s, all) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
+  const all = [...st.values()];
+  return all.map(s => ({ ...s, key: rankKey(s, all) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
 }
 function viewStand() {
   if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting. Ga naar <a href="#" onclick="go('loting');return false">Loting</a>.</p></div>`;
   const rows = standings(); let pos = 0;
   const same = (a, b) => a && b && (a.played > 0) === (b.played > 0) && !cmpKey(a.key, b.key);
-  return `<div class="card"><h2>Stand</h2><div class="row noprint" style="margin-bottom:6px"><label>Wie wint het tornooi? <select onchange="S.rank=this.value;save();render()">${Object.entries(RANKS).map(([k, r]) => `<option value="${k}" ${rankRule() === r ? 'selected' : ''}>${r.label}</option>`).join('')}</select></label>
-    <span class="small muted">Wisselen kan altijd, ook met gespeelde matchen: de stand rekent meteen om, de scores blijven staan.</span></div>
-  <p class="small muted"><b>${rankRule().label}.</b> ${rankRule().text}</p>
+  return `<div class="card"><h2>Stand</h2><div class="noprint" style="margin-bottom:6px"><h3 style="margin-bottom:6px">Wie wint het tornooi?</h3>${rankChoices(true)}
+    <p class="small muted">Wisselen kan altijd, ook met gespeelde matchen: de stand rekent meteen om, de scores blijven staan.</p></div>
+  <p class="small muted printonly"><b>Wie wint: ${rankRule().label.toLowerCase()}${tieRule() ? ', bij gelijke stand ' + tieRule().label.toLowerCase() : ''}.</b></p>
   <div style="overflow-x:auto"><table><tr><th class="num">#</th><th>Speler</th><th class="num">Gespeeld</th><th class="num">Gewonnen</th><th class="num">Gelijk</th><th class="num">Verloren</th><th class="num">Voor</th><th class="num">Tegen</th><th class="num">Saldo</th><th class="num">Gem. games</th></tr>
   ${rows.map((s, i) => { if (!same(s, rows[i - 1])) pos = i + 1; const d = s.gf - s.ga; return `<tr><td class="num">${pos}</td><td>${esc(s.name)}</td><td class="num">${s.played}</td><td class="num"><b>${s.won}</b></td><td class="num">${s.draw}</td><td class="num">${s.lost}</td><td class="num">${s.gf}</td><td class="num">${s.ga}</td><td class="num">${d > 0 ? '+' : ''}${d}</td><td class="num">${s.played ? avg(s).toFixed(2).replace('.', ',') : '–'}</td></tr>`; }).join('')}
   </table></div><div class="row noprint" style="margin-top:10px"><button onclick="window.print()">🖨 Afdrukken</button></div></div>`;
@@ -735,7 +773,7 @@ function exportJson() {
 }
 function importJson(file) {
   if (!file) return;
-  file.text().then(t => { const j = JSON.parse(t); if (!j || !Array.isArray(j.players)) throw 0; S = Object.assign(fresh(), j, { title: TID }); save(); msg = `Back-up ingeladen in het tornooi ${TID}.`; render(); })
+  file.text().then(t => { const j = JSON.parse(t); if (!j || !Array.isArray(j.players)) throw 0; S = Object.assign(fresh(), fixRank(j), { title: TID }); save(); msg = `Back-up ingeladen in het tornooi ${TID}.`; render(); })
     .catch(() => { msg = 'Dit bestand is geen geldige back-up.'; render(); });
 }
 const tMsg = r => r.error === 'empty' ? 'Geef het tornooi een naam.' : `Er bestaat al een tornooi met de naam "${r.name}". Kies een andere naam of open het bestaande tornooi.`;
@@ -748,7 +786,7 @@ function renameTournament(v) {
 // Nieuw tornooi vanuit de instellingen (met of zonder de spelers van dit tornooi) of vanuit het keuzescherm.
 function createTournament(inputId, keep) {
   const name = TS.clean($(inputId)?.value), st = fresh();
-  if (keep) Object.assign(st, { players: S.players, nextId: S.nextId, courts: S.courts, rounds: S.rounds, equal: S.equal, rank: S.rank });
+  if (keep) Object.assign(st, { players: S.players, nextId: S.nextId, courts: S.courts, rounds: S.rounds, equal: S.equal, rank: S.rank, tie: S.tie });
   let r;
   try { r = TS.create(localStorage, name, st); } catch (e) { r = name ? { name } : { error: 'empty' }; }
   if (r.error) { tErr = tMsg(r); msg = ''; render(); $(inputId)?.focus(); return; }
