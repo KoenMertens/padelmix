@@ -719,7 +719,12 @@ function viewStand() {
 }
 
 /* Afdrukblad: het schema op nummers, zonder namen in te geven. De spelers schrijven hun naam naast een nummer. */
-let bladS = null, bladKey = '', bladBusy = false;
+let bladS = null, bladKey = '', bladBusy = false, bladPaper = 'A4';
+// Papierformaten (staand, in mm). Het blad is ontworpen voor A4; op een groter formaat wordt alles in dezelfde verhouding vergroot (A3 = 1,41 keer, A2 = 2 keer, ...).
+const PAPERS = { A4: [210, 297], A3: [297, 420], A2: [420, 594], A1: [594, 841], A0: [841, 1189] };
+function bladPrint(p) { bladPaper = p; render(); setTimeout(() => window.print(), 50); }
+// Na het afdrukken terug naar A4, zodat Ctrl+P of de andere afdrukknoppen niet ongemerkt op A0 afdrukken.
+addEventListener('afterprint', () => { if (bladPaper !== 'A4') { bladPaper = 'A4'; if (tab === 'blad') render(); } });
 function bladCfg() {
   const b = S.blad || {}, c = v => Math.round(+v) || 0;
   return { n: Math.min(40, Math.max(4, c(b.n) || (S.players.length >= 4 ? S.players.length : 16))), courts: Math.min(12, Math.max(1, c(b.courts) || S.courts)), rounds: Math.min(30, Math.max(1, c(b.rounds) || S.rounds)) };
@@ -745,8 +750,9 @@ function viewBlad() {
       <label>Spelers <input type="number" min="4" max="40" value="${cfg.n}" onchange="setBlad('n',this.value)"></label>
       <label>Velden <input type="number" min="1" max="12" value="${cfg.courts}" onchange="setBlad('courts',this.value)"></label>
       <label>Rondes <input type="number" min="1" max="30" value="${cfg.rounds}" onchange="setBlad('rounds',this.value)"></label>
-      <button class="primary" onclick="window.print()" ${bladS ? '' : 'disabled'}>🖨 Afdrukken</button>
     </div>
+    <div class="row" style="margin-top:10px"><b>🖨 Afdrukken:</b>${Object.keys(PAPERS).map(p => `<button class="${p === 'A4' ? 'primary' : ''}" onclick="bladPrint('${p}')" ${bladS ? '' : 'disabled'}>${p}</button>`).join('')}</div>
+    <p class="small muted" style="margin:6px 0 0">Op A3 tot A0 wordt het hele blad in dezelfde verhouding vergroot, om op te hangen. Neemt de printer het formaat niet over, kies het dan zelf in het afdrukvenster (Papierformaat), of kies "Opslaan als PDF" en laat die PDF afdrukken waar een grote printer staat.</p>
     <p class="small muted" style="margin:10px 0 0">${bladOwn() ? `Dit blad wijkt af van de instellingen bij Loting. <button class="sm" onclick="bladReset()">Instellingen van de loting overnemen</button>`
       : `Dit is hetzelfde schema als bij <a href="#" onclick="go('loting');return false">Loting</a>: nummer 1 op het blad is speler 1 op de spelerslijst.`}</p>
     ${msg ? `<p class="small" style="color:var(--bad);margin-bottom:0">${esc(msg)}</p>` : ''}</div>`;
@@ -758,8 +764,10 @@ function viewBlad() {
   const mn = Math.min(...r.played), mx = Math.max(...r.played);
   // Afdruk op A4: de rijen van het schema worden zo hoog als het blad toelaat (zoveel mogelijk plaats voor de score), tussen 12 en 30 mm.
   const free = (wide ? 190 : 277) - 20 - nRows * 6.4 - 9 - 30, rh = Math.max(12, Math.min(30, Math.floor(free / r.rounds.length * 10) / 10));
+  const [pw, ph] = PAPERS[bladPaper] || PAPERS.A4, zf = pw / 210;
+  const pageStyle = `<style>@media print{@page{size:${wide ? ph + 'mm ' + pw : pw + 'mm ' + ph}mm;margin:${Math.round(10 * zf)}mm}.sheet{zoom:${zf.toFixed(4)}}}</style>`;
   const tw = String(cfg.n).length * 2 + 1 /* tekens per team, bv. 12-15 */, me = tw * 1.2 + 3.4 /* breedte van "12-15 tegen 16-20" in letterhoogtes */, rw = anyRest ? Math.max(...r.rounds.map(x => x.rest.map(p => p + 1).join(', ').length)) : 0;
-  return form + `${wide ? '<style>@media print{@page{size:A4 landscape}}</style>' : ''}<div class="sheet" style="--rh:${rh}mm;--me:${me.toFixed(1)};--smw:${Math.round(maxC * (me * 15 + 18) + 60 + (anyRest ? 90 : 0))}px;--rw:${Math.min(16, Math.max(5, Math.ceil(rw / 2) + 2))}ch">
+  return form + `${pageStyle}<div class="sheet" style="--rh:${rh}mm;--me:${me.toFixed(1)};--smw:${Math.round(maxC * (me * 15 + 18) + 60 + (anyRest ? 90 : 0))}px;--rw:${Math.min(16, Math.max(5, Math.ceil(rw / 2) + 2))}ch">
     <div class="sheet-head"><img src="mkict-logo.png" alt="MKict" onerror="this.remove()"><div><div class="sheet-title">${esc(S.title || 'Padeltornooi')}</div>
       <div class="small">${cfg.n} spelers · ${pl.m} ${pl.m === 1 ? 'veld' : 'velden'} · ${cfg.rounds} ${cfg.rounds === 1 ? 'ronde' : 'rondes'} · iedereen speelt ${mn === mx ? mn : mn + ' of ' + mx} matchen</div></div></div>
     <table class="names">${Array.from({ length: nRows }, (_, i) => `<tr>${Array.from({ length: cols }, (_, c) => nameRow(i + 1 + c * nRows)).join('')}</tr>`).join('')}</table>
