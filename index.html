@@ -366,9 +366,16 @@ const $ = id => document.getElementById(id);
 const cleanName = t => String(t || '').replace(/\s+/g, ' ').trim();
 const nameKey = t => cleanName(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const pname = id => S.players.find(p => p.id === id)?.name || '(verwijderd)';
-// Bij een loting op nummers (van het afdrukblad) staat het nummer van het blad voor de naam.
-const pnum = id => S.draw?.nrs ? `<span class="pn">${S.draw.ids.indexOf(id) + 1}</span> ` : '';
+// Het nummer in het schema (en op het afdrukblad) staat voor de naam: dat is de plaats op de spelerslijst.
+const pnum = id => { const i = drawFollowsList() ? S.draw.ids.indexOf(id) : -1; return i < 0 ? '' : `<span class="pn">${i + 1}</span> `; };
 const hasScores = () => !!S.draw && S.draw.rounds.some(r => r.matches.some(m => m.s1 != null || m.s2 != null));
+// De loting past niet meer bij de huidige instellingen (velden, rondes, iedereen evenveel).
+const drawCfgOff = () => {
+  const d = S.draw; if (!d || drawStale()) return false;
+  const per = PD.plan(S.players.length, S.courts, S.rounds, S.equal).per;
+  return per.length !== d.rounds.length || per.some((m, i) => m !== d.rounds[i].matches.length);
+};
+const drawOk = () => !!S.draw && !drawStale() && !drawCfgOff();
 const drawStale = () => !!S.draw && (S.draw.ids.length !== S.players.length || S.draw.ids.some(id => !S.players.some(p => p.id === id)));
 // Een loting zonder loten (of van het afdrukblad) volgt de spelerslijst: plaats i op de lijst = nummer i+1 in het schema.
 // Oudere lotingen bewaarden dat niet; die volgen de lijst als ze op nummers zijn of als "Niet loten" aan staat.
@@ -443,9 +450,9 @@ function toggleHelp() { helpOpen = !helpOpen; render(); if (helpOpen) window.scr
 const introHtml = () => `<div class="card intro noprint"><div class="intro-head"><h2>👋 Welkom bij Padelmix! Zo werkt het in 3 stappen</h2><button class="sm" onclick="introHide()">Verberg</button></div>
   <p>Voor vriendschappelijke padeltornooien waarin iedereen telkens met een andere partner en tegen andere tegenstanders speelt.</p>
   <ol><li><b>Spelers toevoegen</b>: typ de namen of plak een hele lijst.</li>
-  <li><b>Loting maken</b>: kies het aantal velden en rondes en klik op "Loting maken". Niemand speelt twee keer met dezelfde partner, en waar het wiskundig kan ook nooit twee keer tegen dezelfde tegenstander. Rust wordt eerlijk verdeeld.</li>
+  <li><b>Loting maken</b>: kies het aantal velden en rondes en klik op "Loting maken". Het schema ligt vast: speler 1 op de lijst is nummer 1 (met "Namen door elkaar" krijgt iedereen een ander nummer). Niemand speelt twee keer met dezelfde partner, en waar het wiskundig kan ook nooit twee keer tegen dezelfde tegenstander. Rust wordt eerlijk verdeeld.</li>
   <li><b>Scores invullen</b>: bij "Rondes" zie je wie met wie op welk veld speelt en vul je de scores in. De stand volgt vanzelf; wie wint kies je zelf (bv. minst verloren matchen).</li></ol>
-  <p class="small">Liever op papier? Bij "Afdrukblad" druk je vooraf een schema op nummers af, waarop de spelers zelf hun naam invullen.</p>
+  <p class="small">Liever op papier? Bij "Afdrukblad" druk je vooraf een schema op nummers af, waarop de spelers zelf hun naam invullen. De site gebruikt hetzelfde schema, met dezelfde nummers.</p>
   <p class="small">Alles blijft bewaard in deze browser, per tornooi. Download na het tornooi een back-up bij "Instellingen & back-up".</p>
   <p class="small">💡 Heb je een suggestie, speel je met andere regels of ken je een beter schema voor een bepaald aantal spelers? We staan open voor suggesties en optimalisaties: <a href="mailto:${MAKER_MAIL}">${MAKER_MAIL}</a></p>
   <p class="small muted">Je vindt deze uitleg altijd terug via de knop ? bovenaan.</p></div>`;
@@ -460,7 +467,7 @@ function viewSpelers() {
       ${S.players.length ? `<button class="danger" onclick="clearPlayers()" style="margin-left:auto">Alles wissen</button>` : ''}
     </div>
     ${S.players.length ? `<ul class="plist">${S.players.map((p, i) => `<li data-id="${p.id}"><button class="grip noprint" title="Versleep om de volgorde te wijzigen (of pijltjes ↑ ↓)" aria-label="Speler ${i + 1} verplaatsen" onpointerdown="dragStart(event)" onkeydown="dragKey(event,${p.id})">⠿</button><span class="nr">${i + 1}</span><input value="${esc(p.name)}" onchange="rename(${p.id},this.value)" aria-label="Naam speler ${i + 1}"><button class="sm danger noprint" title="Verwijderen" onclick="removePlayer(${p.id})">✕</button></li>`).join('')}</ul>
-      <p class="small muted">Sleep aan ⠿ om de volgorde te wijzigen. Een naam aanpassen (bv. een vervanger) kan altijd, ook na de loting. Een speler toevoegen of verwijderen vraagt een nieuwe loting.</p>`
+      <p class="small muted">Het nummer voor de naam is het nummer in het schema en op het afdrukblad. Sleep aan ⠿ om de volgorde te wijzigen. Een naam aanpassen (bv. een vervanger) kan altijd, ook na de loting. Een speler toevoegen of verwijderen vraagt een nieuwe loting.</p>`
       : `<p class="muted">Nog geen spelers. Typ een naam en druk op Enter, of plak hieronder een hele lijst.</p>`}
   </div>
   <div class="grid noprint">
@@ -470,7 +477,7 @@ function viewSpelers() {
       <div class="row" style="margin-top:8px"><button onclick="addPaste()">Lijst toevoegen</button></div>
     </div>
   </div>
-  ${S.players.length >= 4 ? `<div class="row noprint"><button class="primary" onclick="go('loting')">Verder naar de loting →</button></div>` : ''}`;
+  ${S.players.length >= 4 ? `<div class="row noprint">${drawOk() ? `<button class="primary" onclick="go('rondes')">Naar de rondes →</button>` : `<button class="primary" onclick="go('loting')">Verder naar de loting →</button>`}</div>` : ''}`;
 }
 
 function setNum(k, v, lo, hi) { v = Math.round(+v); if (!(v >= lo)) v = lo; if (v > hi) v = hi; S[k] = v; save(); render(); }
@@ -493,10 +500,9 @@ function viewLoting() {
   if (busy) res = `<div class="notice">Bezig met loten…</div>`;
   else if (d) {
     const perfect = !d.partnerRep && !d.oppRep;
-    res = `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}${orderNotice()}
+    res = `${orderNotice()}
       <div class="notice ${perfect ? 'ok' : ''}">${perfect ? '✔ Perfecte loting: niemand speelt twee keer met dezelfde partner en niemand speelt twee keer tegen dezelfde tegenstander.'
-        : `Loting gemaakt met ${d.partnerRep} herhaalde partner(s) en ${d.oppRep} herhaalde tegenstander(s). ${d.pre ? 'Dat is het beste schema dat vooraf berekend werd voor deze instelling.' : d.partnerRep + d.oppRep <= 6 ? 'Probeer "Opnieuw loten" voor een nieuwe poging.' : ''}`}
-        <span class="noprint"> <button class="sm" onclick="go('rondes')">Bekijk de rondes →</button></span></div>
+        : `Loting gemaakt met ${d.partnerRep} herhaalde partner(s) en ${d.oppRep} herhaalde tegenstander(s). ${d.pre ? 'Dat is het beste schema dat vooraf berekend werd voor deze instelling.' : ''}`}</div>
       ${viewOverview()}`;
   }
   return `<div class="card noprint"><h2>Loting</h2>
@@ -506,22 +512,52 @@ function viewLoting() {
       <label title="${info.pl.canEqual ? '' : 'Lukt niet met dit aantal spelers, velden en rondes'}"><input type="checkbox" ${S.equal && info.pl.canEqual ? 'checked' : ''} ${info.pl.canEqual ? '' : 'disabled'} onchange="S.equal=this.checked;save();render()"> Iedereen evenveel matchen${eqHint}</label>
     </div>
     ${info.html}
-    <p><label><input type="checkbox" ${S.fixed ? 'checked' : ''} onchange="S.fixed=this.checked;save();render()"> Niet loten: de nummers volgen de spelerslijst</label>
-      <span class="small muted">(speler 1 op de lijst is nummer 1 van het <a href="#" onclick="go('blad');return false">afdrukblad</a>; handig als de spelers hun naam al op papier bij een nummer schreven)</span></p>
-    <div class="row"><button class="primary" ${n < 4 || busy ? 'disabled' : ''} onclick="makeDraw()">${d ? 'Opnieuw loten' : 'Loting maken'}</button>
-    <span class="small muted">Regel: nooit twee keer dezelfde partner, nooit twee keer dezelfde tegenstander.</span></div>
+    ${drawButtons(n)}
   </div>${res}`;
 }
-function makeDraw() {
+// Knoppen onder de loting. Zolang er geen (geldige) loting is, is "Loting maken" de hoofdknop.
+// Staat de loting klaar, dan is "Naar de rondes" de hoofdknop; namen door elkaar gooien is een kleine extra knop.
+function drawButtons(n) {
+  const d = S.draw, dis = n < 4 || busy ? 'disabled' : '';
+  const rule = `<p class="small muted" style="margin-bottom:0">Het schema ligt vast: speler 1 op de lijst is nummer 1, ook op het <a href="#" onclick="go('blad');return false">afdrukblad</a>. Regel: nooit twee keer dezelfde partner, nooit twee keer dezelfde tegenstander.</p>`;
+  if (n < 4) return `<div class="row"><label>Nog geen namen? Werk met nummers: <input id="nrN" type="number" min="4" max="40" value="16"> spelers</label><button onclick="addNumbered()">Spelers op nummer aanmaken</button></div>
+    <p class="small muted" style="margin-bottom:0">De namen kan je later (of nooit) invullen bij Spelers.</p>`;
+  if (!d) return `<div class="row"><button class="primary" ${dis} onclick="makeDraw()">Loting maken</button></div>${rule}`;
+  if (!drawOk()) return `<div class="notice bad" style="margin:0 0 10px">${drawStale() ? 'De spelerslijst is veranderd sinds deze loting.' : 'De instellingen zijn veranderd sinds deze loting.'} Maak een nieuwe loting${hasScores() ? ' (de ingegeven uitslagen worden dan gewist)' : ''}.</div>
+    <div class="row"><button class="primary" ${dis} onclick="makeDraw()">Nieuwe loting maken</button></div>${rule}`;
+  const sc = hasScores(), cls = `sm${sc ? ' danger' : ''}`, wis = sc ? ' (wist de uitslagen)' : '';
+  return `<div class="row"><button class="primary" onclick="go('rondes')">Naar de rondes →</button>
+    <button class="${cls}" ${dis} onclick="shuffleNames()" title="Iedereen krijgt een ander nummer; het schema zelf blijft hetzelfde">🔀 Namen door elkaar${wis}</button>
+    ${d.pre ? '' : `<button class="${cls}" ${dis} onclick="makeDraw()" title="Dit schema werd door de site berekend; een nieuwe poging kan beter uitkomen">Ander schema zoeken${wis}</button>`}</div>
+    <p class="small muted" style="margin-bottom:0">Het schema ligt vast: speler 1 op de lijst is nummer 1, ook op het <a href="#" onclick="go('blad');return false">afdrukblad</a>. "Namen door elkaar" zet de spelers op een ander nummer; gebruik dat niet als de namen al op papier bij een nummer staan.</p>`;
+}
+// Spelers op nummer aanmaken (Speler 1 tot N), voor wie zonder namen of eerst op papier werkt.
+function addNumbered() {
+  const want = Math.min(40, Math.max(4, Math.round(+$('nrN').value) || 0));
+  for (let i = S.players.length + 1; i <= want; i++) { let nm = 'Speler ' + i; while (S.players.some(p => nameKey(p.name) === nameKey(nm))) nm += "'"; S.players.push({ id: S.nextId++, name: nm }); }
+  save(); render();
+}
+// Namen door elkaar: de spelerslijst wordt geschud, dus iedereen krijgt een ander nummer. Het schema zelf verandert niet.
+function shuffleNames() {
+  if (busy || !S.draw) return;
+  const sc = hasScores();
+  if (!confirm(sc ? 'Er zijn al uitslagen ingegeven. De namen door elkaar gooien wist die. Doorgaan?' : 'Iedereen krijgt een ander nummer in het schema. Doorgaan?')) return;
+  const a = S.players.slice(); let tries = 0;
+  do { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } } while (a.every((p, i) => p === S.players[i]) && ++tries < 20);
+  if (!drawFollowsList()) { S.players = a; save(); return makeDraw(true); }   // een oudere, gelote loting: opnieuw opbouwen op de nieuwe volgorde
+  if (sc) S.draw.rounds.forEach(r => r.matches.forEach(m => { m.s1 = m.s2 = null; }));
+  S.players = a; alignDraw(); save(); render();
+}
+function makeDraw(sure) {
   if (busy) return;
-  if (hasScores() && !confirm('Er zijn al uitslagen ingegeven. Een nieuwe loting wist die. Doorgaan?')) return;
+  if (sure !== true && hasScores() && !confirm('Er zijn al uitslagen ingegeven. Een nieuwe loting wist die. Doorgaan?')) return;
   busy = true; render();
   const n = S.players.length, file = PD.fileName(n, S.courts, S.rounds, S.equal);
-  const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const finish = (r, pre) => {
-    const order = S.fixed ? S.players.map(p => p.id) : shuffled(S.players.map(p => p.id));   // wie welk nummer in het schema krijgt, wordt geloot (of volgt de lijst)
-    S.draw = { ids: order.slice(), fixed: !!S.fixed, partnerRep: r.partnerRep, oppRep: r.oppRep, pre, at: Date.now(),
-      rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: (S.fixed ? x.matches : shuffled(x.matches)).map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
+    const order = S.players.map(p => p.id);   // het nummer in het schema is de plaats op de spelerslijst
+    S.fixed = true;
+    S.draw = { ids: order.slice(), fixed: true, partnerRep: r.partnerRep, oppRep: r.oppRep, pre, at: Date.now(),
+      rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: x.matches.map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
     save(); busy = false; render();
   };
   const compute = () => setTimeout(() => { try { finish(PD.solve(n, S.courts, S.rounds, S.equal, { budgetMs: 5000 }), false); } catch (e) { busy = false; render(); } }, 40);
@@ -533,7 +569,7 @@ function viewOverview() {
   const d = S.draw, rows = S.players.map(p => {
     const rest = [], partners = []; let n = 0;
     d.rounds.forEach((r, i) => { if (r.rest.includes(p.id)) rest.push(i + 1); r.matches.forEach(m => [m.t1, m.t2].forEach(t => { if (t.includes(p.id)) { n++; partners.push(pname(t.find(x => x !== p.id))); } })); });
-    return `<tr><td>${esc(p.name)}</td><td class="num">${n}</td><td>${rest.join(', ') || '–'}</td><td class="small muted" style="white-space:normal">${partners.map(esc).join(', ')}</td></tr>`;
+    return `<tr><td>${pnum(p.id)}${esc(p.name)}</td><td class="num">${n}</td><td>${rest.join(', ') || '–'}</td><td class="small muted" style="white-space:normal">${partners.map(esc).join(', ')}</td></tr>`;
   });
   return `<div class="card"><h3>Overzicht per speler</h3><div style="overflow-x:auto"><table><tr><th>Speler</th><th class="num">Matchen</th><th>Rust in ronde</th><th>Partners (in volgorde)</th></tr>${rows.join('')}</table></div></div>`;
 }
@@ -555,11 +591,12 @@ function courtHtml(r, i) {
 function viewRondes() {
   const d = S.draw;
   if (!d) return `<div class="card"><p class="muted">Nog geen loting. Ga naar <a href="#" onclick="go('loting');return false">Loting</a>.</p></div>`;
-  return `${drawStale() ? `<div class="notice bad">De spelerslijst is veranderd sinds deze loting. Maak een nieuwe loting.</div>` : ''}${orderNotice()}
+  return `${drawOk() ? '' : `<div class="notice bad">${drawStale() ? 'De spelerslijst is veranderd sinds deze loting.' : 'De instellingen zijn veranderd sinds deze loting.'} <span class="noprint"><button class="sm" onclick="go('loting')">Naar Loting →</button></span></div>`}${orderNotice()}
   <div class="row noprint" style="margin-bottom:12px"><button onclick="window.print()">🖨 Afdrukken</button><span class="small muted">Vul per match de score in (bv. games 6 – 4). De stand wordt automatisch berekend.</span></div>
   <div class="grid">${d.rounds.map((r, ri) => `<div class="card"><h2>Ronde ${ri + 1}</h2>
     ${r.matches.map((m, i) => courtHtml(ri, i)).join('')}
-    ${r.rest.length ? `<div class="rest"><b>Rust:</b> ${r.rest.map(id => pnum(id) + esc(pname(id))).join(', ')}</div>` : ''}</div>`).join('')}</div>`;
+    ${r.rest.length ? `<div class="rest"><b>Rust:</b> ${r.rest.map(id => pnum(id) + esc(pname(id))).join(', ')}</div>` : ''}</div>`).join('')}</div>
+  <div class="row noprint"><button class="primary" onclick="go('stand')">Bekijk de stand →</button></div>`;
 }
 
 // Wie wint het tornooi? Elke regel: uitleg + sorteersleutels (kleiner = beter).
@@ -601,7 +638,7 @@ function standings() {
   return all.map(s => ({ ...s, key: key(s, all) })).sort((a, b) => (b.played > 0) - (a.played > 0) || cmpKey(a.key, b.key) || a.name.localeCompare(b.name, 'nl'));
 }
 function viewStand() {
-  if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting.</p></div>`;
+  if (!S.draw) return `<div class="card"><p class="muted">Nog geen loting. Ga naar <a href="#" onclick="go('loting');return false">Loting</a>.</p></div>`;
   const rows = standings(); let pos = 0;
   const same = (a, b) => a && b && (a.played > 0) === (b.played > 0) && !cmpKey(a.key, b.key);
   return `<div class="card"><h2>Stand</h2><div class="row noprint" style="margin-bottom:6px"><label>Wie wint het tornooi? <select onchange="S.rank=this.value;save();render()">${Object.entries(RANKS).map(([k, r]) => `<option value="${k}" ${rankRule() === r ? 'selected' : ''}>${r.label}</option>`).join('')}</select></label>
@@ -627,23 +664,14 @@ function bladLoad(cfg, key) {
   if (!file) return compute();
   fetch('schemas/' + file).then(r => r.ok ? r.text() : Promise.reject()).then(t => { const r = PD.load(t, cfg.n, cfg.courts, cfg.rounds, cfg.equal); if (!r) throw 0; done(r); }).catch(compute);
 }
-// Neemt het schema van het blad over als loting van dit tornooi: de nummers blijven gelijk aan het blad.
-function bladUse() {
-  const cfg = bladCfg(), r = bladS; if (!r) return;
-  if (hasScores() && !confirm('Er zijn al uitslagen ingegeven. Die worden gewist. Doorgaan?')) return;
-  if (S.players.length && S.players.length !== cfg.n && !confirm(`Dit tornooi heeft ${S.players.length} spelers en het blad ${cfg.n}. De spelerslijst vervangen door nummers 1 tot ${cfg.n}?`)) return;
-  if (S.players.length !== cfg.n) { S.players = Array.from({ length: cfg.n }, (_, i) => ({ id: i + 1, name: 'Speler ' + (i + 1) })); S.nextId = cfg.n + 1; }
-  Object.assign(S, { courts: cfg.courts, rounds: cfg.rounds, equal: cfg.equal, fixed: true });
-  const order = S.players.map(p => p.id);
-  S.draw = { ids: order.slice(), partnerRep: r.partnerRep, oppRep: r.oppRep, pre: true, nrs: true, fixed: true, at: Date.now(),
-    rounds: r.rounds.map(x => ({ rest: x.rest.map(i => order[i]), matches: x.matches.map(([a, b, c, e]) => ({ t1: [order[a], order[b]], t2: [order[c], order[e]], s1: null, s2: null })) })) };
-  save(); go('rondes');
-}
+// Het blad volgt de instellingen van de loting, tot je ze hier zelf aanpast (bv. om vooraf af te drukken).
+function bladReset() { S.blad = null; save(); render(); }
+const bladOwn = () => { if (!S.blad) return false; const c = bladCfg(), n = S.players.length >= 4 ? S.players.length : c.n; return c.n !== n || c.courts !== S.courts || c.rounds !== S.rounds || !!c.equal !== !!S.equal; };
 function viewBlad() {
   const cfg = bladCfg(), key = JSON.stringify(cfg), pl = PD.plan(cfg.n, cfg.courts, cfg.rounds, cfg.equal), pe = PD.plan(cfg.n, cfg.courts, cfg.rounds, true);
   if (key !== bladKey) bladLoad(cfg, key);
   const form = `<div class="card noprint"><h2>Afdrukblad op nummers</h2>
-    <p class="small muted">Een blad dat je vooraf kan afdrukken, zonder namen in te geven: de spelers schrijven hun naam naast een nummer, en het schema zegt per ronde welke nummers samen spelen. Voor dezelfde instelling is het blad altijd hetzelfde.</p>
+    <p class="small muted">Een blad dat je vooraf kan afdrukken, zonder namen in te geven: de spelers schrijven hun naam naast een nummer, en het schema zegt per ronde welke nummers samen spelen. Voor dezelfde instelling is het blad altijd hetzelfde, en de site gebruikt hetzelfde schema.</p>
     <div class="row">
       <label>Spelers <input type="number" min="4" max="40" value="${cfg.n}" onchange="setBlad('n',this.value)"></label>
       <label>Velden <input type="number" min="1" max="12" value="${cfg.courts}" onchange="setBlad('courts',this.value)"></label>
@@ -652,8 +680,8 @@ function viewBlad() {
       <label title="Grotere letters en de namenlijst op een apart blad, om op te hangen"><input type="checkbox" ${S.bladBig ? 'checked' : ''} onchange="S.bladBig=this.checked;save();render()"> Groot (om op te hangen)</label>
       <button class="primary" onclick="window.print()" ${bladS ? '' : 'disabled'}>🖨 Afdrukken</button>
     </div>
-    <div class="row" style="margin-top:10px"><button onclick="bladUse()" ${bladS ? '' : 'disabled'}>Dit schema in de site gebruiken</button>
-      <span class="small muted">Zet deze loting klaar bij Rondes, met dezelfde nummers als op het blad. De namen vul je daarna (of nooit) in bij Spelers: speler 1 op de lijst is nummer 1 op het blad.</span></div>
+    <p class="small muted" style="margin:10px 0 0">${bladOwn() ? `Dit blad wijkt af van de instellingen bij Loting. <button class="sm" onclick="bladReset()">Instellingen van de loting overnemen</button>`
+      : `Dit is hetzelfde schema als bij <a href="#" onclick="go('loting');return false">Loting</a>: nummer 1 op het blad is speler 1 op de spelerslijst.`}</p>
     ${msg ? `<p class="small" style="color:var(--bad);margin-bottom:0">${esc(msg)}</p>` : ''}</div>`;
   if (!bladS) return form + `<div class="notice">Schema laden…</div>`;
   const r = bladS, perfect = !r.partnerRep && !r.oppRep, maxC = Math.max(...r.rounds.map(x => x.matches.length)), anyRest = r.rounds.some(x => x.rest.length);
