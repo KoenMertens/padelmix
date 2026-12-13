@@ -17,20 +17,20 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 
 ## Afdrukblad
 
-Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Met *Groot* krijg je grotere letters en de namenlijst op een apart blad, om op te hangen. Het blad volgt de instellingen van de loting en toont hetzelfde schema als de site, met dezelfde nummers: zo werk je op papier en geef je achteraf de scores in. De namen vul je in bij Spelers wanneer je wil (speler 1 op de lijst is nummer 1 op het blad).
+Onder **Afdrukblad** kies je spelers, velden en rondes en druk je een blad af op nummers, zonder namen in te geven: bovenaan een lijst nummers met een lijn om de naam in te vullen, daaronder per ronde en per veld welke nummers samen spelen (`9-16 tegen 8-15`) met een vakje voor de score. Voor dezelfde instelling is het blad altijd hetzelfde, dus je kan het vooraf maken. Het blad volgt de instellingen van de loting en toont hetzelfde schema als de site, met dezelfde nummers: zo werk je op papier en geef je achteraf de scores in. De namen vul je in bij Spelers wanneer je wil (speler 1 op de lijst is nummer 1 op het blad).
 
 ## De loting
 
 Regel: nooit twee keer dezelfde partner en nooit twee keer dezelfde tegenstander. Een vroegere partner mag later wel tegenstander zijn, maar de schema's zijn zo gezocht dat iedereen zoveel mogelijk verschillende mensen ontmoet.
 
-- Wie rust wordt eerlijk verdeeld; het aantal matchen per speler verschilt hoogstens 1. Met *Iedereen evenveel matchen* wordt de laatste ronde ingekort waar dat nodig is (bv. 20 spelers, 4 velden, 9 rondes: iedereen 7 matchen, laatste ronde 3 velden).
+- Wie rust wordt eerlijk verdeeld; het aantal matchen per speler verschilt hoogstens 1. Elke ronde gebruikt alle velden; een optie om de laatste ronde in te korten zodat iedereen evenveel speelt, is er niet meer (dat lukte niet altijd en was verwarrend).
 - Als herhalingen wiskundig niet te vermijden zijn (bv. 8 spelers en 7 rondes), worden ze zo eerlijk mogelijk gespreid en meldt de app hoeveel er zijn.
 
 ### Vooraf berekende schema's
 
 De site rekent niets uit: voor 4 tot 20 spelers, 1 tot 5 velden en 1 tot 12 rondes staat het beste gevonden schema klaar als tekstbestand in `schemas/`. De site leest het bestand in; het nummer van een speler is zijn plaats op de spelerslijst.
 
-- Bestandsnaam: `spelers-velden-rondes.txt`, met `-gelijk` als de laatste ronde ingekort is zodat iedereen evenveel speelt. Voorbeeld: `20-4-9-gelijk.txt`.
+- Bestandsnaam: `spelers-velden-rondes.txt`, bv. `20-4-9.txt`. De bestanden met `-gelijk` (laatste ronde ingekort zodat iedereen evenveel speelt) gebruikt de site niet meer; ze blijven staan voor de tools en voor oudere lotingen.
 - Inhoud: bovenaan enkele `#`-lijnen met uitleg, daarna één lijn per ronde, bv. `Ronde 1: 17+11 v 7+14 | 15+19 v 3+1 | rust 6 12`. Je kan een bestand met de hand aanpassen; de site controleert het bij het inlezen.
 - Opnieuw rekenen: `node tools/genereer.js` maakt wat ontbreekt, `node tools/genereer.js --beter` probeert alles opnieuw en vervangt een schema alleen als het nieuwe beter is. De zoekmethode is simulated annealing.
 - Het volledige overzicht staat in [OVERZICHT.md](OVERZICHT.md): per instelling of het schema perfect is, bewezen onmogelijk, of het beste dat gevonden werd. Maak het opnieuw met `node tools/overzicht.js`.
